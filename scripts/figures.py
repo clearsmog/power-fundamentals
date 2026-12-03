@@ -36,7 +36,8 @@ THEMES = {
                  s=["#60a5fa", "#fb923c", "#34d399", "#fb7185", "#a78bfa"], ref="#6e7681",
                  pos="#34d399", neg="#fb7185"),
 }
-plt.rcParams.update({"svg.fonttype": "path", "font.family": "sans-serif",
+# fixed hash salt and no date: the same inputs give byte-identical SVG
+plt.rcParams.update({"svg.fonttype": "path", "svg.hashsalt": "powerfund", "font.family": "sans-serif",
                      "font.sans-serif": ["Inter", "Helvetica Neue", "Arial", "DejaVu Sans"]})
 
 
@@ -76,7 +77,8 @@ def legend(ax, t, **kw):
 
 
 def save(fig, name, theme):
-    fig.savefig(IMG / f"{name}-{theme}.svg", facecolor=fig.get_facecolor(), bbox_inches="tight")
+    fig.savefig(IMG / f"{name}-{theme}.svg", facecolor=fig.get_facecolor(), bbox_inches="tight",
+                metadata={"Date": None})
     plt.close(fig)
 
 

@@ -10,8 +10,8 @@ and the assumptions are listed in the README. Source numbers:
 |---|---|---|
 | Solar balancing PPA (route to market) | **£1.58/MWh** imbalance fee, before operating cost and margin | National solar forecast error landing on a short system |
 | Solar fixed-price PPA, 10 years from 2027, pay as produced | **£63.8/MWh** | Cannibalisation as GB solar heads for 45 GW |
-| Battery revenue floor, 5 years | **£1,830/MW/yr** for a £40k floor; **£5,810** for £50k | Response and spread revenue falling as more batteries compete |
-| Battery toll, 5 years | **£49,700/MW/yr**, owner keeps Capacity Market income | Same, plus optimiser forecasting skill |
+| Battery revenue floor, 5 years | **£1,800/MW/yr** for a £40k floor; **£5,730** for £50k | Response and spread revenue falling as more batteries compete |
+| Battery toll, 5 years | **£49,900/MW/yr**, owner keeps Capacity Market income | Same, plus optimiser forecasting skill |
 
 Writing both the solar PPA and the toll leaves the book long the GB price level. About
 **3.5 MW of baseload sold forward** offsets the level exposure of this pair.
@@ -36,10 +36,11 @@ would soften it. I would quote the base case and show the £72 case alongside.
 ## Battery
 
 On 2023–26 GB prices, a 2-hour battery planning on a day-ahead price forecast (not
-hindsight) earned £55,800/MW/yr from wholesale trading and frequency response in
+hindsight) earned £56,000/MW/yr from wholesale trading and frequency response in
 September 2025 – August 2026, 87% of what perfect foresight would have earned. Adding
-an estimate for the Balancing Mechanism (£3,500) and the Capacity Market (£6,400) gives
-£65,600, against £69,000 for Modo Energy's GB 2-hour index over the same months.
+an estimate for the Balancing Mechanism (£3,400) and the Capacity Market (£6,400) gives
+£65,800, against £69,000 for Modo Energy's GB 2-hour index over the same months (a
+figure quoted from Modo, not computed here).
 Response is capped at half the battery's power because those markets are thin.
 
 The floor and toll are priced on wholesale and response revenue only: one simulated year
@@ -52,7 +53,7 @@ in five falls below £40k, one in two below £50k.
 | Solar PPA | 0.6 | −5.3 |
 | Battery toll | 0.3 | −2.4 |
 | Both | 1.0 | −7.7 |
-| Both, with the baseload hedge | 0.9 | 0.5 |
+| Both, with the baseload hedge | 0.9 | 0.4 |
 
 A 30% fall in prices costs the unhedged book £7.1m against base; a 10% lower capture
 ratio costs £1.6m; a 30% fall in battery revenue costs £2.2m. The hedged figure reflects

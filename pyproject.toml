@@ -1,7 +1,7 @@
 [project]
 name = "power-fundamentals"
 version = "0.1.0"
-description = "European power-market fundamentals: capture rates, negative prices, clean spark spreads"
+description = "European power fundamentals, solar hedging, GB balancing, GB solar PPA and battery deal pricing, and market risk on public data"
 requires-python = ">=3.13"
 dependencies = [
     "matplotlib>=3.11.2",

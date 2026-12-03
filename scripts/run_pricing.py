@@ -42,8 +42,10 @@ SOLAR_2030_GW, SOLAR_GROWTH_AFTER = 45.0, 2.0
 # Capacity Market T-4 clearing prices (GBP/kW/yr) and the 2-hour battery de-rating factor
 CM_T4 = {"2025/26": 30.59, "2026/27": 63.00, "2027/28": 65.00, "2028/29": 60.00, "2029/30": 27.10}
 CM_DERATE_2H = 0.2094
-# Modo Energy ME BESS GB 2-hour index, Sep 2025 - Aug 2026, GBP/MW/yr: a published figure
-# typed in from https://modoenergy.com/research/gb-bess-revenue-swaps-fca-regulated-index
+# Modo Energy ME BESS GB 2-hour index, Sep 2025 - Aug 2026, GBP/MW/yr. An external benchmark
+# quoted from https://modoenergy.com/research/gb-bess-revenue-swaps-fca-regulated-index and
+# first committed on 23 Nov 2026: no data behind it is in this repo, so nothing here computes it.
+# This constant is the only place it is typed; outputs, figures and README read it from here.
 MODO_INDEX_2H = 69_000
 
 
@@ -78,12 +80,21 @@ def balancing(df: pd.DataFrame) -> pd.DataFrame:
         a = pd.concat(annual, axis=1)
         e0 = ppa.site_error_cf(d, sigma, RHO, np.random.default_rng(0))
         mean_cost = float(a.mul(mwh_year, axis=0).sum().mean() / mwh_year.sum())
-        risk = COC * (sim.cvar(a.to_numpy().ravel(), Q, upper=True) - mean_cost)
+        # Bad-year cost: the mean of the worst 1 - Q of the annual costs, pooled over calendar
+        # years and paths. The sample holds three calendar years, so this is not a 95% tail of
+        # annual outcomes: for the national fleet (one path) it is the worst of three years, and
+        # for a site it is the worst paths of the worst years (tail_years records which).
+        pooled = a.stack()
+        in_tail = pooled[pooled >= pooled.quantile(Q)]
+        tail = float(in_tail.mean())
+        risk = COC * (tail - mean_cost)
         rows.append({
             "case": "national fleet" if target is None else f"site nMAE {target:.0%}",
             "nmae": ppa.nmae(e0, d["pv_cf"].to_numpy()), "sigma": sigma, "cost_per_mwh": mean_cost,
             **{f"cost_{y}": float(a.loc[y].mean()) for y in a.index},
-            "risk_charge": risk, "fee": mean_cost + risk,
+            "annual_obs": int(pooled.size), "tail_obs": int(in_tail.size),
+            "tail_years": "/".join(str(y) for y in sorted(set(in_tail.index.get_level_values(0)))),
+            "tail_cost": tail, "risk_charge": risk, "fee": mean_cost + risk,
         })
     return pd.DataFrame(rows)
 
@@ -117,7 +128,7 @@ def battery(df: pd.DataFrame) -> pd.DataFrame:
     fc = fc_h.reindex(d.index, method="ffill", limit=1)
     persist = actual.shift(freq="24h").reindex(d.index)
     pairs = bess.pair_prices(gbdata.fetch_response_prices())
-    pairs_prev = pairs.shift(freq="24h").reindex(pairs.index)
+    pairs_prev = bess.previous_day_pairs(pairs)
     ok = fc.notna() & persist.notna()
     mae = {"lear": float((fc[ok] - actual[ok]).abs().mean()),
            "persistence": float((persist[ok] - actual[ok]).abs().mean())}
@@ -289,6 +300,7 @@ def main():
     npv["book + baseload hedge"] = npv["book"] + hedge_mw * hedge_unit
     port: dict = {k: {"mean": float(v.mean()), "std": float(v.std()), "p5": float(np.quantile(v, 0.05)),
                       "cvar95": sim.cvar(v, Q, upper=False)} for k, v in npv.items()}
+    # near 1 by construction: solar value and battery revenue are scaled by the same level path lj
     port["corr_npv"] = float(np.corrcoef(npv["solar PPA"], npv["battery toll"])[0, 1])
     port["baseload_hedge_mw"] = hedge_mw
     port["toll_10y"] = toll10

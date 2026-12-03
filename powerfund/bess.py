@@ -1,11 +1,16 @@
 """Battery (BESS) revenue model and floor / toll pricing.
 
 Dispatch. One linear programme per day: a battery of power P (MW) and energy E (MWh)
-charges and discharges against the half-hourly GB market index (MID) and may hold
-capacity in the three NESO frequency-response services, each sold as a symmetric
+charges and discharges against the GB day-ahead hourly auction price (N2EX), held on
+both half-hours of each hour, and may hold capacity in the three NESO frequency-response services, each sold as a symmetric
 low + high pair per 4-hour EFA block (Dynamic Containment 15 min, Moderation 30 min,
 Regulation 60 min of energy each way). Holding r MW of a pair takes r MW of headroom
 in both directions and r x duration MWh of stored energy and of empty space.
+
+Charging and discharging in the same period would burn energy through the efficiency
+loss, which pays when the price is negative. A real battery cannot do it, so when the
+linear programme's solution contains such a period the day is solved again as a
+mixed-integer programme with one charge-or-discharge binary per period.
 
 A plan is made on one set of prices and settled on another: perfect foresight plans on
 the actual prices (an upper bound); an ex-ante plan uses a price forecast (see
@@ -22,12 +27,13 @@ Contracts (owner's view; the optimiser / offtaker writes them):
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import linprog
-from scipy.sparse import lil_matrix
+from scipy.optimize import Bounds, LinearConstraint, linprog, milp
+from scipy.sparse import csr_matrix, hstack, identity, lil_matrix, vstack
 
 from powerfund.sim import cvar, discount_factors
 
 PAIRS = {"DC": 0.25, "DM": 0.5, "DR": 1.0}  # service pair -> hours of energy each way
+SIMULTANEOUS_TOL = 1e-6  # MW charged and discharged in one period that counts as simultaneous
 
 
 def dispatch_day(
@@ -37,16 +43,17 @@ def dispatch_day(
     power: float = 1.0,
     energy: float = 2.0,
     rte: float = 0.88,
-    max_cycles: float = 2.0,
+    max_cycles: float = 1.5,
     deg_cost: float = 0.0,
     resp_cap: float = 1.0,
 ) -> dict:
     """Optimal plan for one day.
 
-    price: (n,) GBP/MWh per half-hour; block: (n,) EFA block index 0..nb-1 per period;
+    price: (n,) GBP/MWh per half-hour (the hourly day-ahead price repeated); block: (n,) EFA block index 0..nb-1 per period;
     resp: (nb, 3) pair prices GBP/MW/h for DC, DM, DR (None = wholesale only).
     resp_cap: most of the power that may be held in response in any block, as a share of P.
     Returns charge c, discharge d (MW), state of charge s (MWh), response r (nb, 3) MW.
+    c and d are never both positive in one period.
     """
     n = len(price)
     nb = int(block.max()) + 1
@@ -105,14 +112,32 @@ def dispatch_day(
             A_ub[4 * n + 1 + b, ir + b * k:ir + (b + 1) * k] = 1
             b_ub.append(resp_cap * power)
 
-    bounds = [(0, power)] * (2 * n) + [(0, energy)] * n + [(0, power)] * (nb * k)
-    res = linprog(
-        cost, A_ub=A_ub.tocsr(), b_ub=b_ub, A_eq=A_eq.tocsr(), b_eq=b_eq,
-        bounds=bounds, method="highs",
-    )
+    upper = np.r_[np.full(2 * n, power), np.full(n, energy), np.full(nb * k, power)]
+    A_ub, A_eq, b_ub = A_ub.tocsr(), A_eq.tocsr(), np.array(b_ub)
+    res = linprog(cost, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq,
+                  bounds=np.c_[np.zeros(nv), upper], method="highs")
     if res.status != 0:
         raise RuntimeError(res.message)
     x = res.x
+    if np.minimum(x[ic:ic + n], x[id_:id_ + n]).max() > SIMULTANEOUS_TOL:
+        # u_t = 1 allows charging, 0 discharging: c_t <= P u_t and d_t <= P (1 - u_t)
+        eye, zero = identity(n, format="csr"), csr_matrix((n, nv - 2 * n))
+        only_c = hstack([eye, csr_matrix((n, n)), zero, -power * eye])
+        only_d = hstack([csr_matrix((n, n)), eye, zero, power * eye])
+        res = milp(
+            np.r_[cost, np.zeros(n)],
+            constraints=[
+                LinearConstraint(vstack([hstack([A_ub, csr_matrix((A_ub.shape[0], n))]), only_c, only_d]),
+                                 -np.inf, np.r_[b_ub, np.zeros(n), np.full(n, power)]),
+                LinearConstraint(hstack([A_eq, csr_matrix((n + 1, n))]), b_eq, b_eq),
+            ],
+            integrality=np.r_[np.zeros(nv), np.ones(n)],
+            bounds=Bounds(np.zeros(nv + n), np.r_[upper, np.ones(n)]),
+            options={"mip_rel_gap": 0.0},
+        )
+        if res.status != 0:
+            raise RuntimeError(res.message)
+        x = res.x[:nv]
     r = x[ir:].reshape(nb, k) if k else np.zeros((nb, 0))
     return {"c": x[ic:ic + n], "d": x[id_:id_ + n], "s": x[is_:is_ + n], "r": r, "hours": hours,
             "block": block}
@@ -141,6 +166,17 @@ def pair_prices(resp_wide: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def previous_day_pairs(pairs: pd.DataFrame) -> pd.DataFrame:
+    """Each EFA block's pair prices from the same block one UK calendar day earlier.
+
+    Blocks start at fixed UK clock times, so the step is one day of clock time: 24 hours
+    of UTC would miss every block of the two clock-change days a year.
+    """
+    local = pairs.index.tz_convert("Europe/London")
+    prev = pairs.set_axis((local + pd.DateOffset(days=1)).tz_convert("UTC"))
+    return prev.reindex(pairs.index)
+
+
 def bm_estimate(plan: dict, power: float, da: np.ndarray, sp: np.ndarray, rate: float) -> float:
     """Rough Balancing Mechanism revenue (GBP) for a plan, after Modo Energy's dispatch-rate method.
 
@@ -166,7 +202,7 @@ def run_backtest(
     power: float = 1.0,
     energy: float = 2.0,
     rte: float = 0.88,
-    max_cycles: float = 2.0,
+    max_cycles: float = 1.5,
     deg_cost: float = 0.0,
     resp_cap: float = 1.0,
 ) -> pd.DataFrame:

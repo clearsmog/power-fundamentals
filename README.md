@@ -10,7 +10,7 @@ public. Five modules answer the questions a power and gas desk asks:
 4. **GB deal pricing** – a solar balancing fee, a fixed-price solar PPA, a battery floor and toll, and the two in one book.
 5. **Market risk** – VaR and ES with input checks and back-testing, stress scenarios, loss limits and exchange margin for a power and gas book.
 
-Personal build, public data only. Built with AI coding agents (Claude Code). 54 pytest tests.
+Personal build, public data only. Built with AI coding agents (Claude Code). 57 pytest tests.
 
 ## Results at a glance
 
@@ -19,7 +19,7 @@ Personal build, public data only. Built with AI coding agents (Claude Code). 54 
 | Fundamentals | German solar capture rate fell from **0.76** (2023) to **0.52** (2025); Spain went from **0** negative-price hours in 2023 to **747** in Jan–Sep 2026 |
 | Hedging | Selling **100%** of expected solar output as baseload cuts revenue-vs-budget volatility from **37.6%** to **24.4%**; shape risk, which baseload cannot hedge, is 48–56% of the variance |
 | GB balancing | The cash-out price averages about **£20/MWh** above the market index when the system is short and **£18** below when long; national wind imbalance costs **£0.36/MWh** on the published series, **£0.22** once the forecast is rescaled to the outturn series' coverage |
-| GB deal pricing | Solar balancing fee **£1.58/MWh**; 10-year fixed-price solar PPA **£63.8/MWh** (model); a 2-hour battery planned on a day-ahead forecast earns **87%** of perfect foresight; 5-year toll **£49,700/MW/yr** |
+| GB deal pricing | Solar balancing fee **£1.58/MWh**; 10-year fixed-price solar PPA **£63.8/MWh** (model); a 2-hour battery planned on a day-ahead forecast earns **87%** of perfect foresight; 5-year toll **£49,900/MW/yr** |
 | Market risk | On one delivery day of a spot-indexed sold spark spread (50 MW) plus a 20 MW FR–DE spread, 1-day 99% historical-simulation VaR is **EUR 134k** with **13** exceptions in 725 days (7.2 expected); without moves into or out of public holidays it is **9** in 641 (6.4 expected) |
 
 <picture>
@@ -34,7 +34,7 @@ Personal build, public data only. Built with AI coding agents (Claude Code). 54 
 | Series | Source | Window |
 |---|---|---|
 | Day-ahead price, load, residual load, solar, wind, gas generation (DE-LU, ES, FR) | [Energy-Charts API](https://api.energy-charts.info) (Fraunhofer ISE; ENTSO-E / SMARD), CC BY 4.0. 15-minute data averaged to hourly, CET | Jan 2023 – Sep 2026 |
-| TTF front month (EUR/MWh) | Yahoo Finance `TTF=F`, daily close | Jan 2023 – Sep 2026 |
+| TTF front month (EUR/MWh) | Yahoo Finance `TTF=F`, daily close. A delivery day is paired with the last close before it, for TTF and EUA alike | Jan 2023 – Sep 2026 |
 | EUA (EUR/t) | Yahoo Finance `CO2.L` (SparkChange physical EUA ETC), a daily proxy that tracks spot EUA less fees | Jan 2023 – Sep 2026 |
 | GB system price, net imbalance volume, market index (MID), wind and solar outturn and day-ahead forecasts | Elexon BMRS (DISEBSP, MID, AGWS, DGWS), half-hourly | Jan 2024 – Oct 2026 |
 | GB day-ahead hourly auction price (N2EX) | [NESO data portal](https://www.neso.energy/data-portal/day-ahead-power-exchange-prices-nordpool), Nord Pool prices republished under the EU transparency rules | Oct 2021 – Oct 2026 |
@@ -50,34 +50,35 @@ Contains BMRS data © Elexon Limited copyright and database right 2026
 **Method.**
 - **Capture rate** = generation-weighted average price ÷ time-weighted (baseload) price.
 - **Gas SRMC** (CCGT short-run marginal cost) = (TTF + 0.184 × EUA) ÷ 0.4913. Efficiency is 49.13% on a higher-heating-value (HHV) basis, the figure UK spark spreads are usually quoted at, and TTF is quoted per MWh HHV, so the emission factor is on HHV too: 0.053942 tCO2e/MMBtu × 3.412141 MMBtu/MWh = 0.18406 tCO2 per MWh of gas, the factor in [Platts' clean spark spread formula](https://www.spglobal.com/energy/en/pricing-benchmarks/our-methodology/subscriber-notes/031814-updates-to-platts-spark-dark-spreads) since April 2014 ([archived copy](https://web.archive.org/web/20260610064348/https://www.spglobal.com/energy/en/pricing-benchmarks/our-methodology/subscriber-notes/031814-updates-to-platts-spark-dark-spreads)). Platts publishes its own spreads at other efficiencies (50% and 60% in that note); pairing the factor with 49.13% is my choice. Cross-check: the IPCC default of 56.1 kg CO2/GJ is 0.202 t/MWh on a lower-heating-value basis, and 0.182 t/MWh HHV with the statistical convention that the net calorific value of gas is 0.9 of gross ([UN Energy Statistics](https://unstats.un.org/unsd/energystats/pubs/balance/2022/05.pdf)). An earlier version of this project used 0.202 with the HHV efficiency, which overstated SRMC by EUR 2–3/MWh.
+- **Fuel timing.** Delivery day D clears in the auction at noon on D−1, so its SRMC uses the last TTF and EUA close before D (Friday's for Saturday to Monday). An earlier version used D's own close, which is set a day after the auction.
 - **Clean spark spread** = baseload price − gas SRMC.
 - **Gas near the margin** = share of hours with price within ±15% of gas SRMC. A rough proxy only.
 - **Price regression**: hourly OLS of price on gas SRMC and residual load (GW), by market and year, with HAC (Newey-West, 24 lags) errors.
 
 **Results** (2026 = January to September):
 
-| Market | Year | Baseload (EUR/MWh) | Solar capture rate | Wind capture rate | Negative-price hours | Regression R² | +1 GW residual load (EUR/MWh) |
-|---|---|---|---|---|---|---|---|
-| DE | 2023 | 95.2 | 0.76 | 0.84 | 301 | 0.77 | +3.0 |
-| DE | 2024 | 78.5 | 0.59 | 0.84 | 457 | 0.66 | +3.1 |
-| DE | 2025 | 89.3 | 0.52 | 0.88 | 576 | 0.77 | +3.1 |
-| DE | 2026 | 107.7 | 0.53 | 0.90 | 471 | 0.73 | +3.4 |
-| ES | 2023 | 87.1 | 0.84 | 0.87 | 0 | 0.59 | +5.0 |
-| ES | 2024 | 63.0 | 0.67 | 0.88 | 247 | 0.76 | +4.7 |
-| ES | 2025 | 65.3 | 0.55 | 0.97 | 556 | 0.72 | +5.6 |
-| ES | 2026 | 74.1 | 0.52 | 0.92 | 747 | 0.77 | +6.5 |
-| FR | 2023 | 96.9 | 0.86 | 0.89 | 147 | 0.54 | +3.0 |
-| FR | 2024 | 58.0 | 0.68 | 0.90 | 352 | 0.60 | +2.9 |
-| FR | 2025 | 61.1 | 0.59 | 0.90 | 513 | 0.66 | +3.2 |
-| FR | 2026 | 81.5 | 0.55 | 0.90 | 563 | 0.53 | +4.5 |
+| Market | Year | Baseload (EUR/MWh) | Solar capture rate | Wind capture rate | Negative-price hours | Regression R² | +EUR 1 gas SRMC (EUR/MWh) | +1 GW residual load (EUR/MWh) |
+|---|---|---|---|---|---|---|---|---|
+| DE | 2023 | 95.2 | 0.76 | 0.84 | 301 | 0.77 | +0.29 | +3.0 |
+| DE | 2024 | 78.5 | 0.59 | 0.84 | 457 | 0.66 | +0.78 | +3.1 |
+| DE | 2025 | 89.3 | 0.52 | 0.88 | 576 | 0.77 | +0.16 | +3.1 |
+| DE | 2026 | 107.7 | 0.53 | 0.90 | 471 | 0.72 | +0.94 | +3.4 |
+| ES | 2023 | 87.1 | 0.84 | 0.87 | 0 | 0.59 | +0.02 | +5.0 |
+| ES | 2024 | 63.0 | 0.67 | 0.88 | 247 | 0.77 | +1.58 | +4.7 |
+| ES | 2025 | 65.3 | 0.55 | 0.97 | 556 | 0.72 | +0.64 | +5.6 |
+| ES | 2026 | 74.1 | 0.52 | 0.92 | 747 | 0.77 | +1.15 | +6.6 |
+| FR | 2023 | 96.9 | 0.86 | 0.89 | 147 | 0.54 | +0.12 | +3.0 |
+| FR | 2024 | 58.0 | 0.68 | 0.90 | 352 | 0.61 | +0.90 | +2.9 |
+| FR | 2025 | 61.1 | 0.59 | 0.90 | 513 | 0.66 | +0.24 | +3.2 |
+| FR | 2026 | 81.5 | 0.55 | 0.90 | 563 | 0.53 | +1.71 | +4.5 |
 
 Full table: `output/yearly_fundamentals.csv`; regressions: `output/price_regression.json`.
 
 - **Solar cannibalisation.** The German solar capture rate fell from 0.76 in 2023 to 0.52 in 2025, and Spain's from 0.84 to 0.55. A pay-as-produced solar PPA priced off baseload now earns roughly half of it.
 - **Negative prices spread south.** Spain had no negative hour in 2023 and 747 in the first nine months of 2026.
 - **Wind holds up.** Wind capture rates stay at 0.84 to 0.97, because wind output is less concentrated in the cheapest hours than solar.
-- **Merit order.** Residual load and gas SRMC explain 53% to 77% of hourly price variance. In Germany each extra GW of residual load adds about EUR 3/MWh (scatter for Q3 2026: `output/de_merit_order_q3_2026.png`).
-- **Gas plant economics follow a duck curve.** The German clean spark spread averages negative in both baseload and the 08:00–20:00 weekday peak block, because solar depresses the midday hours (2025 mean at 13:00: EUR −55/MWh). A standard CCGT earns in the morning and evening ramps instead (2025 mean at 19:00: EUR +36/MWh): the spread was positive in 42% of 2025 hours, averaging EUR +28/MWh in those hours (`output/de_spark_spread_summary.json`).
+- **Merit order.** Residual load and gas SRMC explain 53% to 77% of hourly price variance. In Germany each extra GW of residual load adds about EUR 3/MWh (scatter for Q3 2026: `output/de_merit_order_q3_2026.png`). The gas SRMC coefficient, where 1 would be full pass-through of fuel and carbon cost, is unstable from year to year: 0.02 in Spain in 2023 (t = 0.3) and 0.12 in France in 2023 (t = 1.4), neither distinguishable from zero, up to 1.58 in Spain in 2024 and 1.71 in France in 2026.
+- **Gas plant economics follow a duck curve.** The German clean spark spread averages negative in both baseload and the 08:00–20:00 weekday peak block, because solar depresses the midday hours (2025 mean at 13:00: EUR −55/MWh). A standard CCGT earns in the morning and evening ramps instead (2025 mean at 19:00: EUR +35/MWh): the spread was positive in 42% of 2025 hours, averaging EUR +28/MWh in those hours (`output/de_spark_spread_summary.json`).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/spark-spread-dark.svg">
@@ -194,6 +195,13 @@ the national forecast's own is 2.6%), 30 random paths each.
 - **The expected cost comes from the national error, not the site's own.** A
   site-specific miss is as likely to land in a long period as a short one, so doubling
   it (4% → 8%) leaves the expected cost unchanged and raises only the risk charge.
+- **The risk charge is 10% × (bad-year cost − expected cost), and the bad year rests on
+  three calendar years.** It is the mean of the worst 5% of annual costs, which for the
+  national fleet (one path, three annual costs) is the worst year, 2025 at £1.79. For a
+  site it is the mean of the five worst of 90 annual costs (three years × 30 paths): the
+  worst paths of 2025, and at 6% and 8% of 2024 too. Treat it as a worst-of-three-years
+  margin, not a 95% tail of annual outcomes (`tail_cost`, `tail_obs` and `tail_years` in
+  `output/gb_pricing_balancing_fee.csv`).
 - The fee covers imbalance only: no operating cost, credit or margin, and no value for
   embedded benefits or REGOs. The national forecast is the latest day-ahead publication,
   which comes after the auction, so a forecast available at auction time would miss more.
@@ -263,7 +271,11 @@ One linear programme per day (HiGHS): trading against the hourly day-ahead price
 capacity held in DC, DM and DR, each sold as a symmetric low + high pair per EFA block
 with the energy each service needs held in reserve. 88% round-trip efficiency, at most
 1.5 cycles a day, £5 per MWh discharged for degradation, starting and ending each day
-half full.
+half full. A period may charge or discharge, not both. Doing both burns energy through
+the efficiency loss, which pays at negative prices, so a day whose linear-programme
+solution contains such a period is solved again with one charge-or-discharge binary per
+period. Yesterday's response prices are matched by UK clock time, so the plan has them
+on clock-change days as well.
 
 Three information cases. **Perfect** plans on the day's actual prices (upper bound).
 **Ex-ante** plans on a LEAR-style forecast (one LASSO per hour on the prices of D-1,
@@ -279,12 +291,12 @@ persistence.
 | 2h wholesale only, perfect | 29,900 | 35,100 | 32,300 | 100% | 0% |
 | 2h wholesale only, ex-ante | 22,000 | 28,000 | 25,500 | 79% | 0% |
 | 2h stacked, no cap, perfect | 55,000 | 106,700 | 92,900 | 100% | 89% |
-| 2h stacked, no cap, ex-ante | 44,200 | 96,700 | 83,100 | 89% | 94% |
+| 2h stacked, no cap, ex-ante | 44,300 | 97,400 | 83,500 | 90% | 95% |
 | 2h, response ≤ 50% of power, perfect | 45,000 | 73,200 | 64,300 | 100% | 62% |
-| **2h, response ≤ 50% of power, ex-ante** | **35,700** | **64,600** | **55,800** | **87%** | 67% |
-| 2h, response ≤ 50%, persistence | 33,000 | 61,400 | 53,400 | 83% | 70% |
-| 2h, response ≤ 50%, ex-ante, degradation £0 / £10 | | | 58,800 / 53,100 | | |
-| 1h, response ≤ 50%, ex-ante | 27,200 | 51,100 | 42,600 | 88% | 87% |
+| **2h, response ≤ 50% of power, ex-ante** | **35,800** | **64,900** | **56,000** | **87%** | 67% |
+| 2h, response ≤ 50%, persistence | 33,100 | 61,700 | 53,700 | 84% | 70% |
+| 2h, response ≤ 50%, ex-ante, degradation £0 / £10 | | | 59,000 / 53,400 | | |
+| 1h, response ≤ 50%, ex-ante | 27,300 | 51,500 | 42,800 | 88% | 87% |
 
 - Without a limit the optimiser holds the battery in response nearly all the time,
   treating one battery as a price-taker in markets that clear at most about 0.5 GW (DM,
@@ -296,45 +308,51 @@ persistence.
 
 | GBP/MW/yr | |
 |---|---|
-| Wholesale + response, ex-ante, response ≤ 50% | 55,800 |
-| Balancing Mechanism, estimate: 3% of spare power accepted at the system price's premium over day-ahead ([Modo's dispatch-rate method](https://forecastdocs.modoenergy.com/v2.0/docs/the-balancing-mechanism)) | 3,500 |
+| Wholesale + response, ex-ante, response ≤ 50% | 56,000 |
+| Balancing Mechanism, estimate: 3% of spare power accepted at the system price's premium over day-ahead ([Modo's dispatch-rate method](https://forecastdocs.modoenergy.com/v2.0/docs/the-balancing-mechanism)) | 3,400 |
 | Capacity Market: 2025/26 T-4 clearing price £30.59/kW × 2-hour de-rating 20.94% | 6,400 |
-| **Total** | **65,600** |
+| **Total** | **65,800** |
 | Modo ME BESS GB 2-hour index, same months ([Modo](https://modoenergy.com/research/gb-bess-revenue-swaps-fca-regulated-index)) | 69,000 |
 
-  The BM line is a rough estimate, and the de-rating factor is the 2025 T-4 auction's,
+  The Modo figure is quoted from the linked article (typed in on 23 November 2026 as
+  `MODO_INDEX_2H` in `scripts/run_pricing.py`); no index data is in this repository, so
+  it is not computed here. The BM line is a rough estimate, and the de-rating factor is the 2025 T-4 auction's,
   which may differ from what batteries holding 2025/26 contracts were awarded.
 
 **Floor and toll**, 5 years from 2027, priced on the ex-ante, response-capped wholesale +
 response revenue (BM and CM excluded; the owner keeps CM: £13,600, £12,600 and £5,700
 /MW/yr for 2027/28, 2028/29 and 2029/30 at T-4 prices of £65, £60 and £27.10/kW). 7%
 discount rate; risk charge 10% × the CVaR-95% tail beyond the mean. Simulated annual
-revenue: P5 £31,400, P50 £50,000, P95 £77,400 per MW.
+revenue: P5 £31,500, P50 £50,200, P95 £77,700 per MW.
 
 | Floor (GBP/MW/yr) | Years triggered | Expected top-up | With risk charge |
 |---|---|---|---|
 | 30,000 | 4% | 120 | 310 |
-| 40,000 | 20% | 1,120 | 1,830 |
-| 50,000 | 50% | 4,500 | 5,810 |
-| 60,000 | 76% | 10,920 | 12,590 |
+| 40,000 | 20% | 1,090 | 1,800 |
+| 50,000 | 49% | 4,420 | 5,730 |
+| 60,000 | 76% | 10,790 | 12,460 |
 
-Toll: expected revenue £51,700, less a £1,900 risk charge: **£49,700/MW/yr** fixed.
+Toll: expected revenue £51,900, less a £1,900 risk charge: **£49,900/MW/yr** fixed.
 
 ### D. Portfolio: 40 MW solar PPA + 20 MW / 40 MWh battery toll
 
-Both contracts at the prices above, on paths drawn from the 36 months with both solar
-and battery history, 10 years.
+Ten years, on paths drawn from the 36 months with both solar and battery history. The
+solar PPA is at the fixed price from B. The battery toll is priced again for the 10-year
+term on these paths, **£49,700/MW/yr**, against £49,900 for the 5-year toll in C.
 
 | Offtaker NPV, GBP m | Mean | Std | P5 |
 |---|---|---|---|
 | Solar PPA | 0.64 | 4.35 | −5.25 |
-| Battery toll | 0.32 | 2.05 | −2.42 |
-| Together | 0.95 | 6.39 | −7.67 |
-| Together, plus 3.5 MW baseload sold forward | 0.93 | 0.31 | 0.45 |
+| Battery toll | 0.32 | 2.06 | −2.43 |
+| Together | 0.95 | 6.40 | −7.68 |
+| Together, plus 3.5 MW baseload sold forward | 0.94 | 0.31 | 0.45 |
 
 - **The two contracts do not hedge each other.** Both leave the offtaker long the
-  price level (NPV correlation 0.99), and in history monthly solar value and battery
-  revenue moved together too (0.17; 0.36 after removing the seasonal pattern).
+  price level. The model assumes this: it multiplies solar value and battery revenue by
+  the same price-level path, so the NPV correlation of 0.99 is built in and is no
+  evidence. The evidence is the history, where monthly solar value and battery revenue
+  moved together over the 36 months (correlation 0.17; 0.36 after removing the seasonal
+  pattern).
 - Selling 3.5 MW of flat baseload forward removes the price-level risk. The residual
   £0.31m is the risk left in the model (shape, volume, battery spreads). That overstates
   real hedge effectiveness: forward and spot share one random walk here (no basis risk),
@@ -343,10 +361,10 @@ and battery history, 10 years.
 | Scenario, expected NPV, GBP m | Solar | Battery | Book |
 |---|---|---|---|
 | Base | 0.64 | 0.32 | 0.95 |
-| Prices −30% | −4.29 | −1.86 | −6.15 |
-| Prices +30% | 5.56 | 2.50 | 8.06 |
+| Prices −30% | −4.29 | −1.87 | −6.16 |
+| Prices +30% | 5.56 | 2.51 | 8.07 |
 | Capture ratio −10% | −1.01 | 0.32 | −0.69 |
-| Battery revenue −30% | 0.64 | −1.86 | −1.23 |
+| Battery revenue −30% | 0.64 | −1.87 | −1.23 |
 
 <details>
 <summary>Assumptions and limits of the pricing module</summary>
@@ -360,7 +378,8 @@ and battery history, 10 years.
 | Site forecast error | daylight nMAE 4–8% of capacity, AR(1) ρ = 0.95 per half-hour | chosen |
 | Battery | 88% RTE, 1.5 cycles/day, £5/MWh degradation, response ≤ 50% of power | chosen |
 | Balancing Mechanism | 3% of spare power accepted | Modo's published average; an estimate |
-| Discount rate, cost of capital, tail | 7%, 10%, CVaR 95% | chosen |
+| Discount rate, cost of capital, tail | 7%, 10%, CVaR 95% of the simulated paths; the balancing fee uses the worst of three years (section A) | chosen |
+| Modo GB 2-hour index | £69,000/MW/yr, Sep 2025 – Aug 2026 | quoted from Modo on 23 Nov 2026, not computed |
 | Not modelled | intraday trading, network charges, curtailment, credit, liquidity cost, REGOs, embedded benefits | |
 
 Five years of day-ahead history (three for the battery) is short for a 10-year

@@ -19,9 +19,13 @@ def load(market: str, fuels: pd.DataFrame) -> pd.DataFrame:
     # DE, ES and FR all trade on CET: group by local delivery time, not UTC
     df.index = df.index.tz_convert("Europe/Berlin")
     df = df.loc[START:END]
+    # Delivery day D clears in the auction at noon on D-1, so it is paired with the last fuel
+    # close before D (Friday's for Saturday to Monday), not D's own close, set a day after the
+    # auction. The first day of the sample has no earlier close and takes the first one.
+    lagged = fuels.shift(1).bfill()
     day = df.index.tz_localize(None).normalize()
-    df["ttf"] = fuels["ttf"].reindex(day).to_numpy()
-    df["eua"] = fuels["eua"].reindex(day).to_numpy()
+    df["ttf"] = lagged["ttf"].reindex(day).to_numpy()
+    df["eua"] = lagged["eua"].reindex(day).to_numpy()
     df["srmc"] = m.gas_srmc(df["ttf"], df["eua"])
     df["wind"] = df["wind_onshore"].fillna(0) + df["wind_offshore"].fillna(0)
     return df
