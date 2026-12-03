@@ -27,6 +27,10 @@ def load() -> pd.DataFrame:
     ] = np.nan
     df["spread"] = df["sp"] - df["mid"]
     df["err"] = df["wind_fc"] - df["wind"]
+    # the forecast and outturn series differ in coverage: rescale the forecast to the
+    # outturn level on past data. 2024 wind is already blanked, so the first adjusted
+    # forecast comes 16 days after WIND_START
+    df["wind_fc_adj"] = gb.level_adjusted_forecast(df)
     return df
 
 
@@ -64,6 +68,28 @@ def wind_metrics(d: pd.DataFrame) -> dict:
         "imbalance_cost_pct_of_value": cost / mid_w,
         "bias_term_gbp_per_mwh": dec["mean_term"] * n / mwh,
         "wrong_way_term_gbp_per_mwh": dec["cov_term"] * n / mwh,
+        "share_periods_fc_above_outturn": (full["err"] > 0).mean(),
+        **adjusted_metrics(d),
+    }
+
+
+def adjusted_metrics(d: pd.DataFrame) -> dict:
+    """The same metrics with the forecast rescaled to the outturn level (`level_adjusted_forecast`)."""
+    full = d.dropna(subset=["sp", "mid", "wind", "wind_fc_adj"])
+    if full.empty:
+        return {}
+    a = full.assign(wind_fc=full["wind_fc_adj"])
+    err = a["wind_fc"] - a["wind"]
+    mwh = (a["wind"] * 0.5).sum()
+    dec = gb.cost_decomposition(a)
+    n = len(a)
+    return {
+        "adj_wind_periods": n,
+        "adj_fc_mae_pct_of_mean": err.abs().mean() / a["wind"].mean(),
+        "adj_fc_bias_mw": err.mean(),
+        "adj_imbalance_cost_gbp_per_mwh": gb.cost_per_mwh(a),
+        "adj_bias_term_gbp_per_mwh": dec["mean_term"] * n / mwh,
+        "adj_wrong_way_term_gbp_per_mwh": dec["cov_term"] * n / mwh,
     }
 
 
@@ -113,6 +139,7 @@ def monthly_cost(df: pd.DataFrame) -> pd.DataFrame:
         mwh = (full["wind"] * 0.5).sum()
         dec = gb.cost_decomposition(full)
         n = len(full)
+        adj = d.dropna(subset=["sp", "mid", "wind", "wind_fc_adj"])
         rows.append(
             {
                 "month": str(m),
@@ -120,9 +147,34 @@ def monthly_cost(df: pd.DataFrame) -> pd.DataFrame:
                 "bias_term": dec["mean_term"] * n / mwh,
                 "wrong_way_term": dec["cov_term"] * n / mwh,
                 "mid_mean": full["mid"].mean(),
+                "bias_pct_of_outturn": full["err"].mean() / full["wind"].mean(),
+                "adj_cost_gbp_per_mwh": gb.cost_per_mwh(adj.assign(wind_fc=adj["wind_fc_adj"])) if len(adj) else np.nan,
             }
         )
     return pd.DataFrame(rows).set_index("month")
+
+
+def half_year_bias(df: pd.DataFrame) -> pd.Series:
+    """Mean forecast minus outturn as a share of mean outturn, by half-year."""
+    full = df.dropna(subset=["wind", "wind_fc"])
+    key = [f"{y}H{1 if mo <= 6 else 2}" for y, mo in zip(full.index.year, full.index.month)]
+    g = full.groupby(key)
+    return g["err"].mean() / g["wind"].mean()
+
+
+def price_shares(df: pd.DataFrame) -> dict:
+    """How often the system price equals the market index, and how often it spikes."""
+    d = df.dropna(subset=["sp", "mid", "niv"])
+    # MID is published to the penny, the system price to more decimals
+    same = (d["sp"] - d["mid"]).abs() < 0.005
+    exact = d["sp"] == d["mid"]
+    return {
+        "share_sp_equals_mid_to_the_penny": float(same.mean()),
+        "share_sp_equals_mid_to_the_penny_long": float(same[d["niv"] < 0].mean()),
+        "share_sp_equals_mid_to_the_penny_short": float(same[d["niv"] > 0].mean()),
+        "share_sp_equals_mid_exact": float(exact.mean()),
+        "share_sp_above_500": float((df["sp"] > 500).mean()),
+    }
 
 
 def charts(buckets: pd.DataFrame, monthly: pd.DataFrame) -> None:
@@ -194,6 +246,13 @@ def main() -> None:
         "worst_month_cost": float(mth["cost_gbp_per_mwh"].max()),
         "worst_month_wrong_way": mth["wrong_way_term"].idxmax(),
         "worst_month_wrong_way_cost": float(mth["wrong_way_term"].max()),
+        "best_month": mth["cost_gbp_per_mwh"].idxmin(),
+        "best_month_cost": float(mth["cost_gbp_per_mwh"].min()),
+        "bias_pct_of_outturn_monthly_min": float(mth["bias_pct_of_outturn"].min()),
+        "bias_pct_of_outturn_monthly_max": float(mth["bias_pct_of_outturn"].max()),
+        "bias_pct_of_outturn_by_half_year": {
+            str(k): float(v) for k, v in half_year_bias(df).items()},
+        **price_shares(df),
     }
     (OUT / "gb_summary.json").write_text(json.dumps(summary, indent=2, default=float))
     charts(b, mth)

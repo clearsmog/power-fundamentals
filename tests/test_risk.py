@@ -14,8 +14,11 @@ def _prices(n=300, seed=0):
 
 def test_positions_net_by_factor():
     pos = risk.positions()
-    assert pos["DE"] == -50_400
-    assert pos["FR"] == 14_400
+    # one delivery day: 50 MW + 20 MW short DE, 20 MW long FR, gas and carbon for 1,200 MWh
+    assert pos["DE"] == -(50 + 20) * 24
+    assert pos["FR"] == 20 * 24
+    assert pos["TTF"] == pytest.approx(1200 / 0.4913, abs=5)
+    assert pos["EUA"] == pytest.approx(pos["TTF"] * 0.18406, abs=5)
     assert list(pos.index) == risk.FACTORS
 
 
@@ -134,3 +137,23 @@ def test_margin_price_shock_pays_worst_loss_as_vm():
     assert m.loc["Price shock", "variation_margin"] == pytest.approx(-stress["pnl"].min())
     assert m.loc["Margin parameter change (+25%)", "initial_margin"] == pytest.approx(
         1.25 * m.loc["Today", "initial_margin"])
+
+
+def test_holiday_moves_flag_the_holiday_and_the_rebound():
+    idx = pd.bdate_range("2026-04-29", "2026-05-06")
+    flag = risk.holiday_moves(idx)
+    # Friday 1 May 2026 is a holiday: the move into it and the move out (Monday 4 May)
+    assert flag[flag].index.tolist() == [pd.Timestamp("2026-05-01"), pd.Timestamp("2026-05-04")]
+
+
+def test_public_holidays_include_moving_feasts():
+    hol = risk.public_holidays([2025])
+    for d in ("2025-04-18", "2025-04-21", "2025-05-29", "2025-06-09", "2025-12-25"):
+        assert pd.Timestamp(d) in hol
+
+
+def test_weekday_profile_averages_absolute_moves():
+    idx = pd.bdate_range("2024-01-01", periods=10)  # starts on a Monday
+    moves = pd.DataFrame({"DE": [10.0, -2.0, 2.0, -2.0, 2.0] * 2}, index=idx)
+    prof = risk.weekday_profile(moves)
+    assert prof["Mon"] == 10.0 and prof["Tue"] == 2.0

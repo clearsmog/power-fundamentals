@@ -10,7 +10,7 @@ public. Five modules answer the questions a power and gas desk asks:
 4. **GB deal pricing** – a solar balancing fee, a fixed-price solar PPA, a battery floor and toll, and the two in one book.
 5. **Market risk** – VaR and ES with input checks and back-testing, stress scenarios, loss limits and exchange margin for a power and gas book.
 
-Personal build, public data only. Built with AI coding agents (Claude Code). 48 pytest tests.
+Personal build, public data only. Built with AI coding agents (Claude Code). 54 pytest tests.
 
 ## Results at a glance
 
@@ -18,9 +18,9 @@ Personal build, public data only. Built with AI coding agents (Claude Code). 48 
 |---|---|
 | Fundamentals | German solar capture rate fell from **0.76** (2023) to **0.52** (2025); Spain went from **0** negative-price hours in 2023 to **747** in Jan–Sep 2026 |
 | Hedging | Selling **100%** of expected solar output as baseload cuts revenue-vs-budget volatility from **37.6%** to **24.4%**; shape risk, which baseload cannot hedge, is 48–56% of the variance |
-| GB balancing | The cash-out price averages about **£20/MWh** above the market index when the system is short and **£18** below when long; national wind imbalance costs **£0.36/MWh** |
+| GB balancing | The cash-out price averages about **£20/MWh** above the market index when the system is short and **£18** below when long; national wind imbalance costs **£0.36/MWh** on the published series, **£0.22** once the forecast is rescaled to the outturn series' coverage |
 | GB deal pricing | Solar balancing fee **£1.58/MWh**; 10-year fixed-price solar PPA **£63.8/MWh** (model); a 2-hour battery planned on a day-ahead forecast earns **87%** of perfect foresight; 5-year toll **£49,700/MW/yr** |
-| Market risk | On a sold clean spark spread plus a DE–FR spread, historical-simulation VaR has **13** exceptions in 725 days (7.2 expected); EWMA-filtered HS brings it to **11** and the last 250 days back to the green zone |
+| Market risk | On one delivery day of a spot-indexed sold spark spread (50 MW) plus a 20 MW FR–DE spread, 1-day 99% historical-simulation VaR is **EUR 134k** with **13** exceptions in 725 days (7.2 expected); without moves into or out of public holidays it is **9** in 641 (6.4 expected) |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/capture-dark.svg">
@@ -49,7 +49,7 @@ Contains BMRS data © Elexon Limited copyright and database right 2026
 
 **Method.**
 - **Capture rate** = generation-weighted average price ÷ time-weighted (baseload) price.
-- **Gas SRMC** (CCGT short-run marginal cost) = (TTF + 0.202 × EUA) ÷ 0.4913, the standard clean-spark-spread convention (49.13% efficiency, 0.202 tCO2 per MWh of gas).
+- **Gas SRMC** (CCGT short-run marginal cost) = (TTF + 0.184 × EUA) ÷ 0.4913. Efficiency is 49.13% on a higher-heating-value (HHV) basis, the figure UK spark spreads are usually quoted at, and TTF is quoted per MWh HHV, so the emission factor is on HHV too: 0.053942 tCO2e/MMBtu × 3.412141 MMBtu/MWh = 0.18406 tCO2 per MWh of gas, the factor in [Platts' clean spark spread formula](https://www.spglobal.com/energy/en/pricing-benchmarks/our-methodology/subscriber-notes/031814-updates-to-platts-spark-dark-spreads) since April 2014 ([archived copy](https://web.archive.org/web/20260610064348/https://www.spglobal.com/energy/en/pricing-benchmarks/our-methodology/subscriber-notes/031814-updates-to-platts-spark-dark-spreads)). Platts publishes its own spreads at other efficiencies (50% and 60% in that note); pairing the factor with 49.13% is my choice. Cross-check: the IPCC default of 56.1 kg CO2/GJ is 0.202 t/MWh on a lower-heating-value basis, and 0.182 t/MWh HHV with the statistical convention that the net calorific value of gas is 0.9 of gross ([UN Energy Statistics](https://unstats.un.org/unsd/energystats/pubs/balance/2022/05.pdf)). An earlier version of this project used 0.202 with the HHV efficiency, which overstated SRMC by EUR 2–3/MWh.
 - **Clean spark spread** = baseload price − gas SRMC.
 - **Gas near the margin** = share of hours with price within ±15% of gas SRMC. A rough proxy only.
 - **Price regression**: hourly OLS of price on gas SRMC and residual load (GW), by market and year, with HAC (Newey-West, 24 lags) errors.
@@ -76,8 +76,8 @@ Full table: `output/yearly_fundamentals.csv`; regressions: `output/price_regress
 - **Solar cannibalisation.** The German solar capture rate fell from 0.76 in 2023 to 0.52 in 2025, and Spain's from 0.84 to 0.55. A pay-as-produced solar PPA priced off baseload now earns roughly half of it.
 - **Negative prices spread south.** Spain had no negative hour in 2023 and 747 in the first nine months of 2026.
 - **Wind holds up.** Wind capture rates stay at 0.84 to 0.97, because wind output is less concentrated in the cheapest hours than solar.
-- **Merit order.** Residual load and gas SRMC explain 53% to 77% of hourly price variance. In Germany each extra GW of residual load adds about EUR 3/MWh, and the curve steepens sharply above about 45 GW (`output/de_merit_order_q3_2026.png`).
-- **Gas plant economics follow a duck curve.** The German clean spark spread averages negative in both baseload and the 08:00–20:00 weekday peak block, because solar depresses the midday hours (2025 mean at 13:00: EUR −57/MWh). A standard CCGT earns in the morning and evening ramps instead (2025 mean at 19:00: EUR +33/MWh): the spread was positive in 37% of 2025 hours, averaging EUR +28/MWh in those hours.
+- **Merit order.** Residual load and gas SRMC explain 53% to 77% of hourly price variance. In Germany each extra GW of residual load adds about EUR 3/MWh (scatter for Q3 2026: `output/de_merit_order_q3_2026.png`).
+- **Gas plant economics follow a duck curve.** The German clean spark spread averages negative in both baseload and the 08:00–20:00 weekday peak block, because solar depresses the midday hours (2025 mean at 13:00: EUR −55/MWh). A standard CCGT earns in the morning and evening ramps instead (2025 mean at 19:00: EUR +36/MWh): the spread was positive in 42% of 2025 hours, averaging EUR +28/MWh in those hours (`output/de_spark_spread_summary.json`).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/spark-spread-dark.svg">
@@ -93,12 +93,17 @@ Full table: `output/yearly_fundamentals.csv`; regressions: `output/price_regress
 - expected capture rate = same month last year's;
 - budget = expected output × forward × expected capture rate.
 
-| Hedge (share of expected volume) | Revenue vs budget, std | Worst month |
-|---|---|---|
-| 0% (merchant) | 37.6% | −49.9% |
-| 70% | 26.1% | −44.2% |
-| **100%** | **24.4%** | −43.2% |
-| Capture-weighted (≈72%) | 29.2% | −44.9% |
+| Hedge (share of expected volume) | Revenue vs budget, std | Worst month | Mean |
+|---|---|---|---|
+| 0% (merchant) | 37.6% | −49.9% | −2.1% |
+| 70% | 26.1% | −44.2% | −6.3% |
+| **100%** | **24.4%** | −43.2% | −8.1% |
+| Capture-weighted (≈72%) | 29.2% | −44.9% | −5.5% |
+
+Numbers: `output/hedge_backtest.json` (written by `scripts/export_web.py`). The mean falls
+as the hedge grows because the forward proxy, last month's price, sat EUR 2.3/MWh below the
+realised baseload on average in this sample, so the sold forward lost money. That is a
+property of the proxy and the 33 months, not a cost of hedging.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/hedge-dark.svg">
@@ -106,7 +111,7 @@ Full table: `output/yearly_fundamentals.csv`; regressions: `output/price_regress
 </picture>
 
 - **Hedge volume, not value.** The variance-minimising ratio is 80–110% of expected volume across three forward proxies (previous month, trailing three months, seasonally adjusted). Hedging only the capture-weighted share leaves more risk. The reason: solar's capture price moves almost one-for-one in euros with baseload (slope 0.95), so the shape discount behaves like a fixed euro amount rather than a fixed percentage, and price surprises and capture surprises are positively correlated (0.48).
-- **Shape is the largest risk, and baseload cannot hedge it.** Of the unhedged revenue variance, 48–56% is shape (capture rate vs expectation), 31–44% price and 8–13% volume. The best baseload hedge cuts variance by about a third, but the worst month is still 43% below budget: the case for shaped products, PPAs priced on capture and co-located storage.
+- **Shape is the largest risk, and baseload cannot hedge it.** Of the unhedged revenue variance, 48–56% is shape (capture rate vs expectation), 31–44% price and 8–13% volume. The 100% baseload hedge cuts volatility by about a third (35%; variance by 58%), but the worst month is still 43% below budget: the case for shaped products, PPAs priced on capture and co-located storage.
 
 ## 3. GB balancing and wind imbalance
 
@@ -126,9 +131,13 @@ How the GB cash-out (imbalance) price relates to the traded market, and what a d
 | Share of periods system short | 47.6% | 46.0% | 47.7% |
 | SP − MID when short / long (GBP/MWh) | +19.6 / −18.2 | +22.2 / −17.6 | +21.7 / −18.9 |
 | Wind capture vs time-weighted MID | – | 0.90 | 0.89 |
-| Day-ahead wind forecast MAE, % of mean output | – | 18.6% | 23.9% |
-| Imbalance cost, GBP per MWh of wind | – | 0.44 | 0.26 |
+| Share of periods with forecast above outturn | – | 79.0% | 90.1% |
+| Day-ahead wind forecast MAE, % of mean output, as published | – | 18.6% | 23.9% |
+| – forecast rescaled to the outturn level | – | 12.3% | 11.2% |
+| Imbalance cost, GBP per MWh of wind, as published | – | 0.44 | 0.26 |
 | of which wrong-way term | – | 0.33 | 0.14 |
+| Imbalance cost, forecast rescaled | – | 0.29 | 0.12 |
+| of which wrong-way term | – | 0.29 | 0.12 |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/gb-balancing-dark.svg">
@@ -136,9 +145,10 @@ How the GB cash-out (imbalance) price relates to the traded market, and what a d
 </picture>
 
 - **The sign of the imbalance sets the cash-out premium more than its size.** Short periods average about £20/MWh above the market index; long periods about £18 below. The premium only creeps up with the size of the imbalance: +£20 at 0–250 MWh short to +£28 above 1,000 MWh. Spikes are rare: 0.06% of periods above £500.
-- In 11.5% of periods the system price equalled the market index exactly (15.3% when long, 7.2% when short).
-- **The national day-ahead wind forecast runs high.** It averaged 1.8 GW above outturn in 2025–26, about 18% of mean output. Part of this is likely wind curtailed for transmission constraints, which lowers metered outturn but is paid through the Balancing Mechanism, not settled as imbalance (not tested here).
-- **At national scale the imbalance cost is small:** £0.36 per MWh of wind over Jan 2025 to Oct 2026, 0.4% of output value at the market index; two-thirds of it is the wrong-way term. The monthly range was −£1.73 to +£1.99 per MWh.
+- In 11.5% of periods the system price equalled the market index to the penny (15.3% when long, 7.2% when short); MID is published to two decimals, and the two are identical to every decimal in 8.4% of periods.
+- **The published forecast and outturn series are not like for like.** The forecast averaged 1.8 GW above outturn in 2025–26, about 18% of mean output, and was above it in 84% of periods. The gap widens from 15% of outturn in both halves of 2025 to 18% in the first half of 2026 and 31% in July–October 2026 (monthly range 6% to 35%). A forecast error does not trend like that; a difference in which wind farms each series covers does, with curtailed output (paid through the Balancing Mechanism, not settled as imbalance) a second possible part. So the "as published" MAE and cost are mostly this level gap, not forecasting skill.
+- **Rescaled to the outturn level, the forecast error is 11.8% of mean output and the imbalance cost £0.22 per MWh of wind,** all of it the wrong-way term. The rescaling multiplies each forecast by outturn ÷ forecast over the 28 days ending two days earlier, so it uses nothing unknown at the time (`gb.level_adjusted_forecast`; it drops the first 16 days of 2025). No second outturn series is cached here to reconcile the coverage directly.
+- **Either way the national imbalance cost is small:** £0.36 per MWh as published over Jan 2025 to Oct 2026, 0.4% of output value at the market index, against £0.22 rescaled. The monthly range as published was −£1.73 to +£1.99 per MWh.
 
 <details>
 <summary>Caveats for this module</summary>
@@ -146,7 +156,7 @@ How the GB cash-out (imbalance) price relates to the traded market, and what a d
 - This is the national wind portfolio. A single farm's forecast error is far less diversified, so its imbalance cost is higher; this does not measure it.
 - MID (APX) is a short-term traded index, not the day-ahead auction price, so "sell the forecast at MID" is a simplification.
 - The wind forecast is the latest day-ahead publication (around 16:45 the day before), after the GB day-ahead auctions close.
-- AGWS wind outturn is inconsistent through 2024 (June 2024 averages about 3.6 GW against about 8.3 GW in both the day-ahead forecast and FUELHH transmission-metered wind), so the wind analysis starts in January 2025.
+- AGWS wind outturn is inconsistent through 2024 (June 2024 averages about 3.6 GW against about 8.3 GW in both the day-ahead forecast and FUELHH transmission-metered wind), so the wind analysis starts in January 2025. From 2025 the two series still differ in level (see above); the right-hand chart shows the as-published split.
 - Curtailment and Balancing Mechanism payments to wind are not modelled.
 
 </details>
@@ -369,16 +379,39 @@ book on 976 business days of real prices (3 Jan 2023 – 29 Sep 2026): check the
 compute VaR and ES, back-test them, stress the book, monitor loss limits and estimate the
 cash the exchange would call.
 
-**Book** (EUR; risk factors are daily prices): a sold clean spark spread, short 50 MW of
-German baseload for a 30-day month with the gas and carbon a 49.13% CCGT burns to make
-it, plus a 20 MW France-over-Germany spread.
+**Read this first: what the numbers measure.**
+- **The book is one delivery day of spot-indexed volume.** The power risk factors are
+  day-ahead prices, because there is no free history of month-ahead power futures. A
+  day-ahead move applies to one day of delivery, so each position is MW × 24 h, open to
+  the change in the day-ahead price from one business day to the next. This is the risk
+  of an unhedged spot position, not of a forward book: a month contract moves far less
+  per day. An earlier version applied the daily spot move to a whole month of volume,
+  which overstated every figure about thirty times.
+- **Spot power is that volatile.** The German day-ahead baseload moves with a standard
+  deviation of EUR 29/MWh a day, so the 1-day VaR is about half the EUR 279k value of the
+  German leg at the last price.
+- **The gas and carbon legs do not hedge the power leg day to day.** Daily moves in German
+  power and TTF have a correlation of 0.07 (EUA −0.01), and the gas and carbon legs
+  remove none of the variance of the short power leg. The "spark spread" is the right
+  volume of fuel for the power sold, but on daily spot data the book behaves like an
+  outright short power position with a France–Germany spread (correlation 0.63) on top.
+- **Part of the tail is calendar, not market news.** Day-ahead prices drop on public
+  holidays and rebound after: 84 of the 975 daily moves go into or out of a German or
+  French public holiday, with a mean absolute German move of EUR 26.6/MWh against 20.0
+  on other days. Monday's move (from Friday) averages EUR 25.0 against 17.1–20.4 on other
+  weekdays. Two of the five worst days in the last 250 are holiday rebounds (4 May and
+  7 April 2026). Results are shown on all days and with the holiday moves taken out.
+
+**Book** (EUR; risk factors are daily prices): a spot-indexed sold clean spark spread,
+short 50 MW of German baseload for one day with the gas and carbon a 49.13% CCGT burns to
+make it, plus a 20 MW France-over-Germany spread.
 
 | Risk factor | Price series | Position |
 |---|---|---|
-| DE power | day-ahead baseload, CET-day mean | −50,400 MWh |
-| FR power | day-ahead baseload, CET-day mean | +14,400 MWh |
-| TTF gas | front month | +73,300 MWh |
-| EUA | `CO2.L` proxy | +14,800 t |
+| DE power | day-ahead baseload, CET-day mean | −1,680 MWh |
+| FR power | day-ahead baseload, CET-day mean | +480 MWh |
+| TTF gas | front month | +2,440 MWh |
+| EUA | `CO2.L` proxy | +450 t |
 
 **Input checks** (`output/risk_input_checks.csv`), the ones a VaR run needs before it
 uses a price: missing prices on business days (TTF 36, EUA 30, mostly exchange holidays;
@@ -397,65 +430,77 @@ simulation (FHS) rescales each past move by the ratio of today's EWMA volatility
 
 | Today (29 Sep 2026), EUR | VaR 99% | ES 97.5% |
 |---|---|---|
-| Historical simulation | 4.01m | 4.01m |
-| Filtered HS (EWMA) | 5.79m | 6.20m |
+| Historical simulation | 134k | 134k |
+| Filtered HS (EWMA) | 193k | 207k |
+| Historical simulation, holiday moves excluded | 107k | 122k |
 
-Stand-alone VaR is 4.41m for DE power, 0.91m FR, 0.43m TTF and 0.05m EUA: 1.80m of
+Stand-alone VaR is 147k for DE power, 30k FR, 14k TTF and 2k EUA: 60k of
 diversification, mostly the FR leg offsetting the DE short.
 
-**Back-test** of 725 daily forecasts (no look-ahead: a test changes future moves and
+**Back-test** of the daily forecasts (no look-ahead: a test changes future moves and
 checks past forecasts stay the same):
 
-| | Exceptions (expected 7.2) | Kupiec POF p-value | Christoffersen independence p-value | Last 250 days | Basel zone |
-|---|---|---|---|---|---|
-| Historical simulation | 13 | 0.053 | 0.225 | 5 | yellow |
-| Filtered HS (EWMA) | 11 | 0.193 | 0.153 | 4 | green |
+| | Days | Exceptions (expected) | Kupiec POF p-value | Christoffersen independence p-value | Last 250 days | Basel zone |
+|---|---|---|---|---|---|---|
+| Historical simulation | 725 | 13 (7.2) | 0.053 | 0.225 | 5 | yellow |
+| Filtered HS (EWMA) | 725 | 11 (7.2) | 0.193 | 0.153 | 4 | green |
+| Historical simulation, holiday moves excluded | 641 | 9 (6.4) | 0.332 | 0.109 | 2 | green |
+| Filtered HS, holiday moves excluded | 641 | 11 (6.4) | 0.098 | 0.175 | 4 | green |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/var-backtest-dark.svg">
   <img alt="Daily P&L of the book against one-day 99% VaR from historical simulation and filtered historical simulation, with exceptions marked" src="docs/img/var-backtest-light.svg">
 </picture>
 
-- **Plain HS reacts too slowly.** It has nearly twice the expected exceptions, and its
-  250-day window holds a shock at full weight for a year and then drops it overnight
-  (the steps in the chart). FHS moves with volatility: it more than doubled within days of the
-  Dunkelflaute and fell back by spring 2025, and it passes both tests.
-- Both models missed the Dunkelflaute itself (−EUR 6.5m on 12 December 2024): no
+- **No test rejects either model at 5%.** On all days plain HS is borderline: nearly
+  twice the expected exceptions, a Kupiec p-value of 0.053 and five exceptions in the
+  last 250 days (Basel yellow zone). FHS has 11 exceptions and a p-value of 0.193.
+- **Plain HS reacts slowly.** Its 250-day window holds a shock at full weight for a year
+  and then drops it overnight (the steps in the chart). FHS moves with volatility: it
+  more than doubled within days of the Dunkelflaute and fell back by spring 2025.
+- **Much of the HS shortfall is the holiday pattern.** Without holiday moves HS has 9
+  exceptions against 6.4 expected (p = 0.332) and two in the last 250 days. FHS does not
+  improve (11 against 6.4, p = 0.098), so the case for FHS over HS on this book rests on
+  how it handles the calendar moves.
+- Both models missed the Dunkelflaute itself (−EUR 218k on 12 December 2024): no
   250-day history held a move that size.
 
 **Stress scenarios** (`output/risk_stress.csv`) at today's prices: hypothetical gas,
 power, spread and carbon shocks, and the worst actual 1-day and 5-day moves for this
-book. The worst is the five days to the Dunkelflaute, **−EUR 13.9m**, 3.5 times the 1-day
+book. The worst is the five days to the Dunkelflaute, **−EUR 464k**, 3.5 times the 1-day
 HS VaR.
 
-**Loss limits** (`output/risk_limits.csv`): a month-to-date stop-loss of EUR 10m and a
-peak-to-trough limit of EUR 16m (chosen, about 3 and 5 times the average VaR). Holding
+**Loss limits** (`output/risk_limits.csv`): a month-to-date stop-loss of EUR 330k and a
+peak-to-trough limit of EUR 530k (chosen, 3.1 and 4.9 times the average VaR). Holding
 the book unchanged, each was breached once, on 12 December 2024; the largest drawdown was
-EUR 17.6m.
+EUR 587k.
 
-**Exchange margin** (`output/risk_margin.csv`), all legs treated as cleared futures:
-initial margin = |position| × a scan range per factor (the 99th percentile of 2-day
-moves over 250 days, no spread credit); variation margin is a day's loss paid in cash.
+**Exchange margin** (`output/risk_margin.csv`), all legs margined as if they were
+cleared futures: initial margin = |position| × a scan range per factor (the 99th
+percentile of 2-day moves over 250 days, no spread credit); variation margin is a day's
+loss paid in cash.
 
 | Scenario | Initial margin | Variation margin | Cash needed |
 |---|---|---|---|
-| Today | 8.2m | – | 8.2m |
-| Price shock (worst 5-day move) | 8.2m | 13.9m | 22.1m |
-| Volatility spike (EWMA volatility doubled, parametric 2-day 99%) | 18.5m | – | 18.5m |
-| Margin parameter change (+25% on every scan range) | 10.2m | – | 10.2m |
+| Today | 272k | – | 272k |
+| Price shock (worst 5-day move) | 272k | 464k | 737k |
+| Volatility spike (EWMA volatility doubled, parametric 2-day 99%) | 616k | – | 616k |
+| Margin parameter change (+25% on every scan range) | 340k | – | 340k |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/stress-margin-dark.svg">
   <img alt="Stress scenario P&L on the book, and cash needed at the exchange today and under three stresses" src="docs/img/stress-margin-light.svg">
 </picture>
 
-**Limits of this module.** Power risk factors are day-ahead prices because there is no
-free history of month-ahead power futures; day-ahead moves are far more volatile than a
-month contract's, so the power VaR here is much larger than a forward book would carry.
-TTF is the front month and EUA an exchange-traded proxy. The book is held constant over
-the whole period. Margin is a scan-range approximation, not an exchange's SPAN or IRM
-model, and gives no credit for offsetting legs. Intraday (ID) positions and limits are
-not modelled.
+**Other limits of this module.** TTF is the front month and EUA an exchange-traded
+proxy. TTF's close for a day is set after that day's power auction cleared the day
+before, so the power and gas moves in one row are not simultaneous. Weekend delivery days
+are left out (business days only). The book is held constant over the whole period.
+Scan ranges are taken from spot moves, so the margin is far above what an exchange would
+ask on futures; it is a scan-range approximation, not SPAN or an IRM model, and gives no
+credit for offsetting legs. The holiday list is the nationwide German and French public
+holidays; regional holidays and bridge days are not removed. Intraday (ID) positions and
+limits are not modelled.
 
 ## Caveats
 
@@ -473,6 +518,7 @@ uv run python scripts/run_analysis.py   # fundamentals; fetches and caches data/
 uv run python scripts/run_gb.py         # GB balancing (Elexon BMRS, no key)
 uv run python scripts/run_pricing.py    # GB deal pricing (Elexon, PV_Live, NESO, LCCC)
 uv run python scripts/run_risk.py       # market risk on the cached prices
+uv run python -m scripts.export_web     # hedge backtest and spark-spread numbers, web JSON
 uv run python -m scripts.figures        # README figures, light and dark SVG, into docs/img/
 uv run pytest
 ```

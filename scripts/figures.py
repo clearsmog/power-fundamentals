@@ -41,6 +41,8 @@ plt.rcParams.update({"svg.fonttype": "path", "font.family": "sans-serif",
 
 
 def eur_m(v, _=None):
+    if abs(v) < 1e6:
+        return f"{v / 1e3:,.0f}k"
     x = v / 1e6
     return f"{x:,.0f}m" if abs(x - round(x)) < 0.05 else f"{x:,.1f}m"
 
@@ -253,7 +255,7 @@ def fig_var(bt, summary, t):
     worst = bt["pnl"].idxmin()
     ax.annotate("Dunkelflaute, 12 Dec 2024", (worst, bt.loc[worst, "pnl"]), xytext=(-14, -4),
                 textcoords="offset points", ha="right", va="center", fontsize=8, color=t["text"])
-    title(ax, t, "One-day VaR back-test on the notional power and gas book",
+    title(ax, t, "One-day VaR back-test on the notional spot-indexed power and gas book",
           f"{summary['hs']['days']} days, 250-day window; expected exceptions {summary['hs']['expected']}")
     legend(ax, t, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=5)
     fig.tight_layout()
@@ -285,7 +287,7 @@ def fig_stress(stress, margin, t):
     b.yaxis.set_major_formatter(FuncFormatter(eur_m))
     b.set_ylim(0, mg["cash_needed"].max() * 1.35)
     style(b, t)
-    title(b, t, "Cash at the exchange, EUR", "all legs as cleared futures")
+    title(b, t, "Cash at the exchange, EUR", "all legs margined like cleared futures")
     legend(b, t, loc="upper left", ncol=2)
     fig.tight_layout()
     return fig

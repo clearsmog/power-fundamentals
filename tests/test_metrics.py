@@ -28,11 +28,19 @@ def test_negative_hours():
 
 
 def test_gas_srmc_standard_ccgt():
-    # TTF 35, EUA 80: (35 + 80*0.202) / 0.4913 = 104.13
+    # HHV emission factor: 0.053942 tCO2e/MMBtu x 3.412141 MMBtu/MWh = 0.18406 t/MWh of gas
+    assert m.GAS_EMISSION_FACTOR == pytest.approx(0.18406, abs=1e-5)
+    # TTF 35, EUA 80: (35 + 80*0.18406) / 0.4913 = 101.21
     srmc = m.gas_srmc(pd.Series([35.0]), pd.Series([80.0]))
-    assert srmc.iloc[0] == pytest.approx(104.13, abs=0.01)
+    assert srmc.iloc[0] == pytest.approx(101.21, abs=0.01)
     css = m.clean_spark_spread(pd.Series([110.0]), pd.Series([35.0]), pd.Series([80.0]))
-    assert css.iloc[0] == pytest.approx(5.87, abs=0.01)
+    assert css.iloc[0] == pytest.approx(8.79, abs=0.01)
+
+
+def test_emission_factor_close_to_ipcc_lhv_factor_on_hhv_basis():
+    # IPCC 56.1 kg CO2/GJ (LHV) = 0.202 t/MWh LHV; net = 0.9 x gross calorific value
+    ipcc_hhv = 56.1 * 3.6 / 1000 * 0.9
+    assert m.GAS_EMISSION_FACTOR == pytest.approx(ipcc_hhv, rel=0.02)
 
 
 def test_gas_near_margin_share():

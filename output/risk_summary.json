@@ -2,16 +2,84 @@
   "window": "2023-01-03 to 2026-09-29",
   "business_days": 976,
   "positions": {
-    "DE": -50400.0,
-    "FR": 14400.0,
-    "TTF": 73300.0,
-    "EUA": 14800.0
+    "DE": -1680.0,
+    "FR": 480.0,
+    "TTF": 2440.0,
+    "EUA": 450.0
   },
   "prices_last": {
     "DE": 165.83,
     "FR": 166.81,
     "TTF": 69.81,
     "EUA": 81.6
+  },
+  "notional_last": {
+    "DE": -278595.0,
+    "FR": 80067.0,
+    "TTF": 170324.0,
+    "EUA": 36720.0
+  },
+  "calendar": {
+    "holiday_moves": 84,
+    "moves": 975,
+    "holiday_moves_last_250": 20,
+    "holiday_moves_among_5_worst_of_last_250": [
+      "2026-05-04",
+      "2026-04-07"
+    ],
+    "mean_abs_de_move_by_weekday": {
+      "Mon": 25.0,
+      "Tue": 19.9,
+      "Wed": 20.4,
+      "Thu": 20.3,
+      "Fri": 17.1
+    },
+    "mean_abs_de_move_holiday": 26.6,
+    "mean_abs_de_move_other": 20.0,
+    "var_today_ex_holidays": {
+      "var_99": 107105,
+      "es_975": 121580
+    },
+    "backtest_ex_holidays": {
+      "hs": {
+        "days": 641,
+        "exceptions": 9,
+        "expected": 6.4,
+        "kupiec_lr": 0.94,
+        "kupiec_p": 0.332,
+        "christoffersen_lr": 2.57,
+        "christoffersen_p": 0.109,
+        "last_250_exceptions": 2,
+        "traffic_light_last_250": "green",
+        "mean_var": 107228,
+        "mean_es": 108715
+      },
+      "fhs": {
+        "days": 641,
+        "exceptions": 11,
+        "expected": 6.4,
+        "kupiec_lr": 2.73,
+        "kupiec_p": 0.098,
+        "christoffersen_lr": 1.84,
+        "christoffersen_p": 0.175,
+        "last_250_exceptions": 4,
+        "traffic_light_last_250": "green",
+        "mean_var": 108680,
+        "mean_es": 112109
+      }
+    }
+  },
+  "co_movement": {
+    "corr_de_ttf": 0.07,
+    "corr_de_eua": -0.01,
+    "corr_de_fr": 0.63,
+    "daily_move_std": {
+      "DE": 29.03,
+      "FR": 22.92,
+      "TTF": 1.86,
+      "EUA": 1.39
+    },
+    "spark_variance_reduction": -0.001
   },
   "input_checks": {
     "DE": {
@@ -37,27 +105,27 @@
   },
   "var_today": {
     "hs": {
-      "var_99": 4008882,
-      "es_975": 4009980
+      "var_99": 133643,
+      "es_975": 133671
     },
     "fhs": {
-      "var_99": 5785886,
-      "es_975": 6202226
+      "var_99": 192821,
+      "es_975": 206732
     },
     "var_scenario_day": "2026-05-04",
     "var_scenario_by_factor": {
-      "DE": -6710330.0,
-      "FR": 2199981.0,
-      "TTF": 174234.0,
+      "DE": -223678.0,
+      "FR": 73333.0,
+      "TTF": 5800.0,
       "EUA": 0.0
     },
     "standalone_var_99": {
-      "DE": 4410853,
-      "FR": 911542,
-      "TTF": 432574,
-      "EUA": 51351
+      "DE": 147028,
+      "FR": 30385,
+      "TTF": 14399,
+      "EUA": 1561
     },
-    "diversification": 1797438
+    "diversification": 59730
   },
   "backtest": {
     "hs": {
@@ -70,8 +138,8 @@
       "christoffersen_p": 0.225,
       "last_250_exceptions": 5,
       "traffic_light_last_250": "yellow",
-      "mean_var": 3225037,
-      "mean_es": 3282724
+      "mean_var": 107488,
+      "mean_es": 109406
     },
     "fhs": {
       "days": 725,
@@ -83,13 +151,13 @@
       "christoffersen_p": 0.153,
       "last_250_exceptions": 4,
       "traffic_light_last_250": "green",
-      "mean_var": 3184930,
-      "mean_es": 3349494
+      "mean_var": 106133,
+      "mean_es": 111620
     }
   },
   "limits": {
-    "stop_loss_mtd": 10000000.0,
-    "peak_to_trough": 16000000.0,
+    "stop_loss_mtd": 330000.0,
+    "peak_to_trough": 530000.0,
     "stop_loss_breaches": [
       "2024-12-12"
     ],
@@ -98,30 +166,33 @@
     ],
     "days_in_stop_loss_breach": 1,
     "days_in_drawdown_breach": 1,
-    "max_drawdown": -17638673,
-    "worst_day": -6537652,
-    "worst_day_date": "2024-12-12"
+    "max_drawdown": -587468,
+    "worst_day": -217804,
+    "worst_day_date": "2024-12-12",
+    "stop_loss_vs_mean_var": 3.1,
+    "peak_to_trough_vs_mean_var": 4.9,
+    "worst_stress_vs_var": 3.5
   },
   "margin": {
     "Today": {
-      "initial_margin": 8177480.0,
+      "initial_margin": 272317.0,
       "variation_margin": 0.0,
-      "cash_needed": 8177480.0
+      "cash_needed": 272317.0
     },
     "Price shock": {
-      "initial_margin": 8177480.0,
-      "variation_margin": 13930816.0,
-      "cash_needed": 22108296.0
+      "initial_margin": 272317.0,
+      "variation_margin": 464304.0,
+      "cash_needed": 736621.0
     },
     "Volatility spike (EWMA vol x2)": {
-      "initial_margin": 18478555.0,
+      "initial_margin": 615632.0,
       "variation_margin": 0.0,
-      "cash_needed": 18478555.0
+      "cash_needed": 615632.0
     },
     "Margin parameter change (+25%)": {
-      "initial_margin": 10221850.0,
+      "initial_margin": 340397.0,
       "variation_margin": 0.0,
-      "cash_needed": 10221850.0
+      "cash_needed": 340397.0
     }
   }
 }

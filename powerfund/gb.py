@@ -223,6 +223,21 @@ def imbalance_cost(df: pd.DataFrame) -> pd.Series:
     return (df["wind_fc"] - df["wind"]) * 0.5 * (df["sp"] - df["mid"])
 
 
+def level_adjusted_forecast(df: pd.DataFrame, days: int = 28, lag_days: int = 2) -> pd.Series:
+    """Day-ahead wind forecast rescaled to the level of the outturn series, using past data only.
+
+    The Elexon day-ahead forecast (DGWS) and outturn (AGWS) do not cover the same set of
+    wind farms, so the raw forecast sits well above outturn. Each period's forecast is
+    multiplied by sum(outturn) / sum(forecast) over the `days` days ending `lag_days`
+    days earlier, a ratio known when the forecast is made.
+    """
+    both = df["wind"].notna() & df["wind_fc"].notna()
+    n, lag = days * 48, lag_days * 48
+    out = df["wind"].where(both).rolling(n, min_periods=n // 2).sum()
+    fc = df["wind_fc"].where(both).rolling(n, min_periods=n // 2).sum()
+    return df["wind_fc"] * (out / fc).shift(lag)
+
+
 def cost_per_mwh(df: pd.DataFrame) -> float:
     """Imbalance cost per MWh of actual wind output (GBP/MWh)."""
     d = df.dropna(subset=["wind", "wind_fc", "sp", "mid"])

@@ -62,3 +62,30 @@ def test_spread_by_niv_sign():
     assert g.loc["short", "spread"] == 100
     assert g.loc["long", "spread"] == -40
     assert g["share"].sum() == pytest.approx(1)
+
+
+def _wind(n=48 * 80, seed=0):
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2025-01-01", periods=n, freq="30min", tz="UTC")
+    wind = 8000 + 2000 * np.sin(np.arange(n) / 300) + rng.normal(0, 300, n)
+    return pd.DataFrame({"wind": wind, "wind_fc": wind * 1.25}, index=idx)
+
+
+def test_level_adjustment_removes_a_coverage_gap():
+    d = _wind()
+    adj = gb.level_adjusted_forecast(d).dropna()
+    # the forecast covers 25% more capacity than the outturn: rescaled, it matches
+    assert np.allclose(adj, d["wind"].loc[adj.index])
+    assert adj.index[0] >= d.index[0] + pd.Timedelta(days=15)
+
+
+def test_level_adjustment_uses_no_later_data():
+    d = _wind()
+    a = gb.level_adjusted_forecast(d)
+    d2 = d.copy()
+    cut = d.index[48 * 60]
+    d2.loc[d2.index >= cut, "wind"] *= 3
+    b = gb.level_adjusted_forecast(d2)
+    # the ratio lags two days, so forecasts up to two days after the change are untouched
+    keep = a.index < cut + pd.Timedelta(days=2)
+    pd.testing.assert_series_equal(a[keep], b[keep])

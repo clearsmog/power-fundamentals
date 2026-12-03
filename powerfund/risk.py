@@ -4,26 +4,40 @@ stress scenarios, loss limits and exchange margin.
 Risk factors are daily prices: German and French day-ahead baseload (EUR/MWh), TTF front
 month (EUR/MWh) and the EUA proxy (EUR/t). P&L is linear in price, so a scenario's P&L is
 the price change times the position.
+
+The book is a spot-indexed daily exposure: one delivery day of volume (MW x 24 h), open
+to the move in the day-ahead price from one business day to the next. A day-ahead price
+move applies to one day of delivery, not to a month contract, so positions are one day's
+MWh. Day-ahead prices also carry calendar effects (public holidays, weekends) that are
+known in advance; `holiday_moves` marks them so results can be shown with and without.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from dateutil.easter import easter
 from scipy import stats
+
+from powerfund.metrics import CCGT_EFFICIENCY, GAS_EMISSION_FACTOR
 
 FACTORS = ["DE", "FR", "TTF", "EUA"]
 
-# Notional book. Quantities in MWh (power, gas) or t (EUA); sign is long (+) or short (-).
-# A sold clean spark spread (50 MW German baseload for a 30-day month, with the gas and
-# carbon a 49.13% CCGT burns to make it) and a 20 MW France-over-Germany spread.
+# Notional book, one delivery day. Quantities in MWh (power, gas) or t (EUA); sign is
+# long (+) or short (-). A spot-indexed sold clean spark spread (50 MW of German baseload
+# for 24 hours, with the gas and carbon a 49.13% CCGT burns to make it) and a 20 MW
+# France-over-Germany spread.
+SPARK_MWH = 50 * 24
+SPREAD_MWH = 20 * 24
+GAS_MWH = round(SPARK_MWH / CCGT_EFFICIENCY, -1)
+EUA_T = round(GAS_MWH * GAS_EMISSION_FACTOR, -1)
 TRADES = pd.DataFrame(
     [
-        ("T1", "DE", -36_000, "sell 50 MW DE baseload, month"),
-        ("T2", "TTF", 73_300, "buy TTF for 36,000 MWh at 49.13% efficiency"),
-        ("T3", "EUA", 14_800, "buy EUAs at 0.202 t per MWh of gas"),
-        ("T4", "FR", 14_400, "buy 20 MW FR baseload, month"),
-        ("T5", "DE", -14_400, "sell 20 MW DE baseload, month"),
+        ("T1", "DE", -SPARK_MWH, "sell 50 MW DE baseload, one day"),
+        ("T2", "TTF", GAS_MWH, "buy TTF for 1,200 MWh of power at 49.13% efficiency"),
+        ("T3", "EUA", EUA_T, "buy EUAs at 0.184 t per MWh of gas"),
+        ("T4", "FR", SPREAD_MWH, "buy 20 MW FR baseload, one day"),
+        ("T5", "DE", -SPREAD_MWH, "sell 20 MW DE baseload, one day"),
     ],
     columns=["trade_id", "factor", "quantity", "description"],
 )
@@ -77,6 +91,37 @@ def input_checks(prices: pd.DataFrame, z: float = 6.0, stale_days: int = 3) -> p
 def clean(prices: pd.DataFrame) -> pd.DataFrame:
     """Fill missing prices with the last good one (rolled-forward price, zero change)."""
     return prices.ffill().dropna()
+
+
+# ---------------------------------------------------------------- calendar effects
+
+def public_holidays(years) -> pd.DatetimeIndex:
+    """Nationwide public holidays in Germany or France (either market), by date."""
+    days = []
+    for y in years:
+        e = pd.Timestamp(easter(y))
+        days += [pd.Timestamp(y, 1, 1), e - pd.Timedelta(days=2), e + pd.Timedelta(days=1),
+                 pd.Timestamp(y, 5, 1), pd.Timestamp(y, 5, 8), e + pd.Timedelta(days=39),
+                 e + pd.Timedelta(days=50), pd.Timestamp(y, 7, 14), pd.Timestamp(y, 8, 15),
+                 pd.Timestamp(y, 10, 3), pd.Timestamp(y, 11, 1), pd.Timestamp(y, 11, 11),
+                 pd.Timestamp(y, 12, 25), pd.Timestamp(y, 12, 26)]
+    return pd.DatetimeIndex(sorted(set(days)))
+
+
+def holiday_moves(index: pd.DatetimeIndex) -> pd.Series:
+    """True for a daily move into or out of a public holiday: the day itself is a holiday
+    or the previous business day in `index` was. These moves are calendar pattern, known
+    in advance, not market news."""
+    hol = index.isin(public_holidays(range(index[0].year, index[-1].year + 1)))
+    prev = np.r_[False, hol[:-1]]
+    return pd.Series(hol | prev, index=index)
+
+
+def weekday_profile(moves: pd.DataFrame, factor: str = "DE") -> dict:
+    """Mean absolute daily move by weekday (Monday's move is Friday to Monday)."""
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+    g = moves[factor].abs().groupby(moves.index.dayofweek).mean()
+    return {names[i]: float(v) for i, v in g.items()}
 
 
 # ---------------------------------------------------------------- VaR and ES

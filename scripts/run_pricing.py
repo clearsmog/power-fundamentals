@@ -42,6 +42,9 @@ SOLAR_2030_GW, SOLAR_GROWTH_AFTER = 45.0, 2.0
 # Capacity Market T-4 clearing prices (GBP/kW/yr) and the 2-hour battery de-rating factor
 CM_T4 = {"2025/26": 30.59, "2026/27": 63.00, "2027/28": 65.00, "2028/29": 60.00, "2029/30": 27.10}
 CM_DERATE_2H = 0.2094
+# Modo Energy ME BESS GB 2-hour index, Sep 2025 - Aug 2026, GBP/MW/yr: a published figure
+# typed in from https://modoenergy.com/research/gb-bess-revenue-swaps-fca-regulated-index
+MODO_INDEX_2H = 69_000
 
 
 def load() -> pd.DataFrame:
@@ -250,7 +253,7 @@ def main():
         "wholesale_plus_response": float(b["sep25_aug26"]), "bm_estimate": float(b["sep25_aug26_bm"]),
         "capacity_market": cm_2526,
         "total": float(b["sep25_aug26"] + b["sep25_aug26_bm"] + cm_2526),
-        "modo_index_gbp_mw_yr": 69000,
+        "modo_index_gbp_mw_yr": MODO_INDEX_2H,
     }
     print(summary["modo_comparison_sep25_aug26"])
 

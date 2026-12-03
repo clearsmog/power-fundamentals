@@ -25,10 +25,32 @@
     "imbalance_cost_gbp_per_mwh": 0.3602609892635593,
     "imbalance_cost_pct_of_value": 0.004352054146968683,
     "bias_term_gbp_per_mwh": 0.11627155665774153,
-    "wrong_way_term_gbp_per_mwh": 0.24398943260581774
+    "wrong_way_term_gbp_per_mwh": 0.24398943260581774,
+    "share_periods_fc_above_outturn": 0.8387429492344883,
+    "adj_wind_periods": 30258,
+    "adj_fc_mae_pct_of_mean": 0.1180561389125566,
+    "adj_fc_bias_mw": 60.631272293025354,
+    "adj_imbalance_cost_gbp_per_mwh": 0.2158631451440925,
+    "adj_bias_term_gbp_per_mwh": 0.0002955148797805997,
+    "adj_wrong_way_term_gbp_per_mwh": 0.21556763026431192
   },
   "worst_month": "2025-01",
   "worst_month_cost": 1.989703070981285,
   "worst_month_wrong_way": "2026-08",
-  "worst_month_wrong_way_cost": 0.8419668182820288
+  "worst_month_wrong_way_cost": 0.8419668182820288,
+  "best_month": "2026-09",
+  "best_month_cost": -1.726594696608589,
+  "bias_pct_of_outturn_monthly_min": 0.06255972642707762,
+  "bias_pct_of_outturn_monthly_max": 0.3548116803608671,
+  "bias_pct_of_outturn_by_half_year": {
+    "2025H1": 0.148961700407822,
+    "2025H2": 0.15022439310176447,
+    "2026H1": 0.18182089431088827,
+    "2026H2": 0.30660093551464707
+  },
+  "share_sp_equals_mid_to_the_penny": 0.11476961495086194,
+  "share_sp_equals_mid_to_the_penny_long": 0.15229218185276774,
+  "share_sp_equals_mid_to_the_penny_short": 0.07225099516329239,
+  "share_sp_equals_mid_exact": 0.08393748993072338,
+  "share_sp_above_500": 0.0005837359098228663
 }

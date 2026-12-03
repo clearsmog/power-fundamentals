@@ -1,8 +1,11 @@
-"""Export compact JSON for the qiankun.co.uk case-study page."""
+"""Export compact JSON for the qiankun.co.uk case-study page, and the hedge backtest
+and spark-spread numbers the README quotes (output/hedge_backtest.json,
+output/de_spark_spread_summary.json)."""
 
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from powerfund import hedge as H
@@ -97,6 +100,39 @@ def main() -> None:
         "hedge": hedge,
     }
     (OUT / "power-fundamentals.json").write_text(json.dumps(out, separators=(",", ":")))
+
+    # Numbers quoted in the README, outside the web export so its keys stay as they are
+    v0, v1 = H.budget_variance(e, 0.0), H.budget_variance(e, 1.0)
+    cap_price = e["capture"] * e["baseload"]
+    table = sweep.assign(label=[f"{h:.0%}" for h in sweep["hedge_ratio"]])
+    table = pd.concat([table, pd.DataFrame([{
+        "hedge_ratio": float(e["exp_capture"].mean()), "std": float(value_based.std()),
+        "worst": float(value_based.min()), "mean": float(value_based.mean()), "label": "capture-weighted"}])])
+    readme = {
+        "months": int(len(e)),
+        "table": table.round(4).to_dict(orient="records"),
+        "std_cut_at_100pct": r(1 - v1.std() / v0.std()),
+        "variance_cut_at_100pct": r(1 - v1.var() / v0.var()),
+        "mean_forward_minus_realised_baseload": r((e["forward"] - e["baseload"]).mean(), 2),
+        "capture_price_on_baseload_slope": r(np.polyfit(e["baseload"], cap_price, 1)[0]),
+        "corr_price_and_capture_surprise": r(np.corrcoef(
+            np.log(e["baseload"] / e["forward"]), np.log(e["capture"] / e["exp_capture"]))[0, 1]),
+        "best_hedge_ratio_by_forward_proxy": {k: v["best_h"] for k, v in sens.items()},
+        "decomposition_by_forward_proxy": {k: v["decomposition"] for k, v in sens.items()},
+    }
+    (OUT.parent / "hedge_backtest.json").write_text(json.dumps(readme, indent=2))
+    peak_y = css_peak.groupby(css_peak.index.year).mean()
+    base_y = de.groupby(yrs)["css"].mean()
+    hour_y = de.groupby([yrs, de.index.hour])["css"].mean().unstack()
+    spark = {
+        "css_baseload_mean_by_year": {int(k): r(v, 1) for k, v in base_y.items()},
+        "css_peak_monthly_mean_by_year": {int(k): r(v, 1) for k, v in peak_y.items()},
+        "css_mean_at_13h": {int(k): r(v, 1) for k, v in hour_y[13].items()},
+        "css_mean_at_19h": {int(k): r(v, 1) for k, v in hour_y[19].items()},
+        "share_hours_css_positive": css_pos_share,
+        "mean_css_when_positive": css_pos_mean,
+    }
+    (OUT.parent / "de_spark_spread_summary.json").write_text(json.dumps(spark, indent=2))
     print("peak CSS mean by year:", css_peak.groupby(css_peak.index.year).mean().round(1).to_dict())
     print("base CSS mean by year:", css_base.groupby(css_base.index.year).mean().round(1).to_dict())
     print("months peak>0:", out["cssPeakShareMonthsPositive"], "base>0:", out["cssBaseShareMonthsPositive"])

@@ -1,0 +1,130 @@
+{
+  "months": 33,
+  "table": [
+    {
+      "hedge_ratio": 0.0,
+      "std": 0.3759,
+      "worst": -0.4987,
+      "mean": -0.0207,
+      "label": "0%"
+    },
+    {
+      "hedge_ratio": 0.1,
+      "std": 0.3554,
+      "worst": -0.4905,
+      "mean": -0.0267,
+      "label": "10%"
+    },
+    {
+      "hedge_ratio": 0.2,
+      "std": 0.3359,
+      "worst": -0.4824,
+      "mean": -0.0327,
+      "label": "20%"
+    },
+    {
+      "hedge_ratio": 0.3,
+      "std": 0.3176,
+      "worst": -0.4742,
+      "mean": -0.0387,
+      "label": "30%"
+    },
+    {
+      "hedge_ratio": 0.4,
+      "std": 0.3007,
+      "worst": -0.466,
+      "mean": -0.0447,
+      "label": "40%"
+    },
+    {
+      "hedge_ratio": 0.5,
+      "std": 0.2854,
+      "worst": -0.4579,
+      "mean": -0.0507,
+      "label": "50%"
+    },
+    {
+      "hedge_ratio": 0.6,
+      "std": 0.2721,
+      "worst": -0.4497,
+      "mean": -0.0567,
+      "label": "60%"
+    },
+    {
+      "hedge_ratio": 0.7,
+      "std": 0.2609,
+      "worst": -0.4416,
+      "mean": -0.0627,
+      "label": "70%"
+    },
+    {
+      "hedge_ratio": 0.8,
+      "std": 0.2523,
+      "worst": -0.4334,
+      "mean": -0.0687,
+      "label": "80%"
+    },
+    {
+      "hedge_ratio": 0.9,
+      "std": 0.2464,
+      "worst": -0.4253,
+      "mean": -0.0746,
+      "label": "90%"
+    },
+    {
+      "hedge_ratio": 1.0,
+      "std": 0.2435,
+      "worst": -0.432,
+      "mean": -0.0806,
+      "label": "100%"
+    },
+    {
+      "hedge_ratio": 1.1,
+      "std": 0.2437,
+      "worst": -0.4438,
+      "mean": -0.0866,
+      "label": "110%"
+    },
+    {
+      "hedge_ratio": 1.2,
+      "std": 0.247,
+      "worst": -0.4556,
+      "mean": -0.0926,
+      "label": "120%"
+    },
+    {
+      "hedge_ratio": 0.724,
+      "std": 0.2916,
+      "worst": -0.4489,
+      "mean": -0.0552,
+      "label": "capture-weighted"
+    }
+  ],
+  "std_cut_at_100pct": 0.352,
+  "variance_cut_at_100pct": 0.58,
+  "mean_forward_minus_realised_baseload": -2.31,
+  "capture_price_on_baseload_slope": 0.952,
+  "corr_price_and_capture_surprise": 0.483,
+  "best_hedge_ratio_by_forward_proxy": {
+    "prev_month": 1.0,
+    "trailing_3m": 1.1,
+    "seasonal": 0.8
+  },
+  "decomposition_by_forward_proxy": {
+    "prev_month": {
+      "volume": 0.134,
+      "price": 0.308,
+      "shape": 0.558
+    },
+    "trailing_3m": {
+      "volume": 0.108,
+      "price": 0.361,
+      "shape": 0.531
+    },
+    "seasonal": {
+      "volume": 0.083,
+      "price": 0.439,
+      "shape": 0.479
+    }
+  }
+}

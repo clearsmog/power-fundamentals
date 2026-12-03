@@ -1,16 +1,29 @@
 """Power-market fundamentals metrics on hourly data.
 
 Conventions: prices in EUR/MWh, generation and load in MW, one row per hour.
-Gas-plant short-run marginal cost uses the standard CCGT assumptions behind
-quoted clean spark spreads: 49.13% efficiency (HHV basis) and 0.202 tCO2 per
-MWh of gas burned.
+
+Gas-plant short-run marginal cost. Efficiency is 49.13% on a higher-heating-value
+(HHV) basis, the figure UK spark spreads are usually quoted at; TTF is also quoted per
+MWh HHV. The emission factor must be on the same basis: 0.053942 tCO2e/MMBtu (HHV) x
+3.412141 MMBtu/MWh = 0.18406 tCO2 per MWh of gas, the factor in Platts' clean spark
+spread formula since 1 April 2014 (S&P Global subscriber note of 18 March 2014,
+"Updates to Platts spark, dark spreads": "a HHV basis is reflected in the emissions
+intensity factor"). Platts publishes its own spreads at other efficiencies (50% and
+60% in that note); pairing the factor with 49.13% is this project's choice.
+https://www.spglobal.com/energy/en/pricing-benchmarks/our-methodology/subscriber-notes/031814-updates-to-platts-spark-dark-spreads
+
+Cross-check: the IPCC 2006 default for natural gas is 56.1 kg CO2/GJ on a lower-
+heating-value basis, 0.202 t/MWh LHV. With the statistical convention (UN and IEA
+energy balances) that the net calorific value of gas is 0.9 of gross, that is 0.182
+t/MWh HHV, within 1.3% of the Platts factor. Using 0.202 with an HHV efficiency and an
+HHV gas price overstates the carbon cost by about 10%.
 """
 
 import pandas as pd
 import statsmodels.api as sm
 
 CCGT_EFFICIENCY = 0.4913
-GAS_EMISSION_FACTOR = 0.202  # tCO2 per MWh thermal
+GAS_EMISSION_FACTOR = 0.053942 * 3.412141  # tCO2 per MWh of gas, HHV: 0.18406
 
 
 def capture_price(price: pd.Series, gen: pd.Series) -> float:
