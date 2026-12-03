@@ -43,8 +43,10 @@ SOLAR_2030_GW, SOLAR_GROWTH_AFTER = 45.0, 2.0
 CM_T4 = {"2025/26": 30.59, "2026/27": 63.00, "2027/28": 65.00, "2028/29": 60.00, "2029/30": 27.10}
 CM_DERATE_2H = 0.2094
 # Modo Energy ME BESS GB 2-hour index, Sep 2025 - Aug 2026, GBP/MW/yr. An external benchmark
-# quoted from https://modoenergy.com/research/gb-bess-revenue-swaps-fca-regulated-index and
-# first committed on 23 Nov 2026: no data behind it is in this repo, so nothing here computes it.
+# quoted from https://modoenergy.com/research/gb-bess-revenue-swaps-fca-regulated-index (page
+# dated 9 Oct 2026): "The 2-hour index averaged £69k/MW/year from September 2025 to August
+# 2026". Modo gives it to the nearest £1k. First committed on 23 Nov 2026 and checked against
+# the source on 2026-12-03. No data behind it is in this repo, so nothing here computes it.
 # This constant is the only place it is typed; outputs, figures and README read it from here.
 MODO_INDEX_2H = 69_000
 

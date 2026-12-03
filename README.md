@@ -314,9 +314,11 @@ persistence.
 | **Total** | **65,800** |
 | Modo ME BESS GB 2-hour index, same months ([Modo](https://modoenergy.com/research/gb-bess-revenue-swaps-fca-regulated-index)) | 69,000 |
 
-  The Modo figure is quoted from the linked article (typed in on 23 November 2026 as
-  `MODO_INDEX_2H` in `scripts/run_pricing.py`); no index data is in this repository, so
-  it is not computed here. The BM line is a rough estimate, and the de-rating factor is the 2025 T-4 auction's,
+  The Modo figure is quoted from the linked article, dated 9 October 2026: "The 2-hour
+  index averaged £69k/MW/year from September 2025 to August 2026", given to the nearest
+  £1k. It is typed in as `MODO_INDEX_2H` in `scripts/run_pricing.py` and was checked
+  against the source on 2026-12-03; no index data is in this repository, so it is not
+  computed here. The BM line is a rough estimate, and the de-rating factor is the 2025 T-4 auction's,
   which may differ from what batteries holding 2025/26 contracts were awarded.
 
 **Floor and toll**, 5 years from 2027, priced on the ex-ante, response-capped wholesale +
@@ -379,7 +381,7 @@ term on these paths, **£49,700/MW/yr**, against £49,900 for the 5-year toll in
 | Battery | 88% RTE, 1.5 cycles/day, £5/MWh degradation, response ≤ 50% of power | chosen |
 | Balancing Mechanism | 3% of spare power accepted | Modo's published average; an estimate |
 | Discount rate, cost of capital, tail | 7%, 10%, CVaR 95% of the simulated paths; the balancing fee uses the worst of three years (section A) | chosen |
-| Modo GB 2-hour index | £69,000/MW/yr, Sep 2025 – Aug 2026 | quoted from Modo on 23 Nov 2026, not computed |
+| Modo GB 2-hour index | £69,000/MW/yr, Sep 2025 – Aug 2026 | quoted from Modo (article dated 9 Oct 2026, to the nearest £1k), checked against the source on 2026-12-03; not computed |
 | Not modelled | intraday trading, network charges, curtailment, credit, liquidity cost, REGOs, embedded benefits | |
 
 Five years of day-ahead history (three for the battery) is short for a 10-year

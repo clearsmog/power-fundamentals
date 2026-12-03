@@ -40,7 +40,8 @@ hindsight) earned £56,000/MW/yr from wholesale trading and frequency response i
 September 2025 – August 2026, 87% of what perfect foresight would have earned. Adding
 an estimate for the Balancing Mechanism (£3,400) and the Capacity Market (£6,400) gives
 £65,800, against £69,000 for Modo Energy's GB 2-hour index over the same months (a
-figure quoted from Modo, not computed here).
+figure quoted from Modo to the nearest £1k, September 2025 – August 2026, checked
+against the source on 2026-12-03; not computed here).
 Response is capped at half the battery's power because those markets are thin.
 
 The floor and toll are priced on wholesale and response revenue only: one simulated year
